@@ -1,39 +1,39 @@
 package com.ucverse.merch.model;
 
-import com.google.cloud.Timestamp;
-import com.google.cloud.firestore.DocumentSnapshot;
 import java.time.Instant;
+
+import com.google.cloud.firestore.DocumentSnapshot;
 
 public record Customer(
         String id,
         String name,
         String email,
         String contactNumber,
-        verificationStatus verificationStatus,
+        VerificationStatus verificationStatus,
         String studentIdNumber,
         Instant verificationRequestedAt,
         Instant privacyConsentAt,
         long orderCount,
         long completedTotalCentavos,
         Instant createdAt) {
-    
+
     public customerType type() {
         return verificationStatus = VerificationStatus.VERIFIED ? CustomerType.UC_STUDENT : CustomerType.NON_UC_STUDENT;
-    }   
+    }
 
     public static Customer from(DocumentSnapshot d) {
         return new Customer(
-            d.getId(),
-            d.getString("email"),
-            d.getString("name"),
-            d.getString("contactNumber"),
-            status(d.getString("verificationStatus")),
-            d.getString("studentIdNumber"),
-            instant(d.getTimestamp("verificationRequestedAt")),
-            instant(d.getTimestamp("privacyConsentAt")),
-            num(d.getLong("orderCount")),
-            num(d.getLong("completedTotalCentavos")),
-            instant(d.getTimestamp("createdAt")));
+                d.getId(),
+                d.getString("email"),
+                d.getString("name"),
+                d.getString("contactNumber"),
+                status(d.getString("verificationStatus")),
+                d.getString("studentIdNumber"),
+                instant(d.getTimestamp("verificationRequestedAt")),
+                instant(d.getTimestamp("privacyConsentAt")),
+                num(d.getLong("orderCount")),
+                num(d.getLong("completedTotalCentavos")),
+                instant(d.getTimestamp("createdAt")));
     }
 
     private static Instant instant(Timestamp t) {
@@ -52,4 +52,4 @@ public record Customer(
         }
     }
 
-    }
+}
