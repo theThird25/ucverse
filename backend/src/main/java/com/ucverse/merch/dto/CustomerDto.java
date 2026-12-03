@@ -1,6 +1,8 @@
 package com.ucverse.merch.dto;
 
 import com.ucverse.merch.model.Customer;
+import com.ucverse.merch.model.CustomerType;
+import com.ucverse.merch.model.VerificationStatus;
 
 public record CustomerDto(
         String id,
@@ -13,18 +15,24 @@ public record CustomerDto(
         Boolean emailVerified,
         long orderCount,
         String createdAt) {
-        
-    public static CustomerDto from(Customer c) {
+
+    public static CustomerDto from(
+            Customer c,
+            boolean emailVerified) {
+
         return new CustomerDto(
-            c.id(),
-            c.email(),
-            c.name(),
-            c.contactNumber(),
-            c.type(),
-            c.verificationStatus(),
-            c.studentIdNumber(),
-            null,
-            c.orderCount(),
-            c.createdAt().toString());
+                c.id(),
+                c.email(),
+                c.name(),
+                c.contactNumber(),
+                c.type(),
+                c.verificationStatus(),
+                c.studentIdNumber(),
+                emailVerified,
+                c.orderCount(),
+                c.createdAt() == null
+                        ? null
+                        : c.createdAt().toString()
+        );
     }
 }

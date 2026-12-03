@@ -22,19 +22,25 @@ public class FirebaseConfig {
     @Bean(destroyMethod = "delete")
     public FirebaseApp firebaseApp(
             @Value("${app.firebase.project-id}") String projectId,
-            @Value("${app.firebase.credentials-path}") String credentialsPath) throws IOException {
+            @Value("${app.firebase.credentials-path}") String credentialsPath)
+            throws IOException {
+
         Path path = Path.of(credentialsPath);
+
         if (!Files.isReadable(path)) {
-            throw new IllegalStateException("Firebase service account file not found at "
+            throw new IllegalStateException(
+                    "Firebase service account file not found at "
                     + path.toAbsolutePath()
-                    + ". Download it from Firebase console > Project settings > Service accounts"
-                    + " and save it as secrets/firebase-service-account.json (see README).");
+            );
         }
+
         try (InputStream in = Files.newInputStream(path)) {
+
             FirebaseOptions options = FirebaseOptions.builder()
                     .setCredentials(GoogleCredentials.fromStream(in))
                     .setProjectId(projectId)
                     .build();
+
             return FirebaseApp.getApps().isEmpty()
                     ? FirebaseApp.initializeApp(options)
                     : FirebaseApp.getInstance();
