@@ -1,41 +1,176 @@
-import { BrowserRouter } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+} from "react-router-dom";
 
-import Navbar from "@/components/common/Navbar";
-import AnnouncementBar from "@/components/common/AnnouncementBar";
+import { AuthProvider } from "@/context/AuthContext";
 
-import { Button } from "@/components/ui/button";
+import GuestRoute from "@/guards/GuestRoute";
+import ProtectedRoute from "@/guards/ProtectedRoute";
+
+import StoreLayout from "@/layouts/StoreLayout";
+import AuthLayout from "@/layouts/AuthLayout";
+
+import HomePage from "@/pages/HomePage";
+
+import LoginPage from "@/pages/auth/LoginPage";
+import RegisterPage from "@/pages/auth/RegisterPage";
+import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage";
+import VerifyEmailPage from "@/pages/auth/VerifyEmailPage";
+
+import CustomerDashboard from "@/pages/customer/CustomerDashboard";
+import AdminDashboard from "@/pages/admin/AdminDashboard";
+
+function PlaceholderPage({
+  title,
+}: {
+  title: string;
+}) {
+  return (
+    <section className="page-container section-spacing text-center">
+
+      <h1 className="page-heading">
+        {title}
+      </h1>
+
+      <p className="mt-4 text-muted-foreground">
+        This page is currently under development.
+      </p>
+
+      <Link
+        to="/"
+        className="mt-6 inline-flex h-12 items-center justify-center rounded-full bg-primary px-8 text-sm font-semibold text-primary-foreground"
+      >
+        Back to Home
+      </Link>
+
+    </section>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
+      <AuthProvider>
 
-      <Navbar />
+        <Routes>
 
-      <AnnouncementBar />
+          {/* Public storefront */}
+          <Route element={<StoreLayout />}>
 
-      <main className="flex min-h-[70vh] flex-col items-center justify-center px-6 py-16 text-center">
+            <Route index element={<HomePage />} />
 
-        <p className="eyebrow mb-5">
-          The UCverse Collection
-        </p>
+            <Route
+              path="shop"
+              element={<PlaceholderPage title="Shop" />}
+            />
 
-        <h1 className="display-heading">
-          WEAR YOUR
-          <br />
-          PRIDE.
-        </h1>
+            <Route
+              path="about"
+              element={<PlaceholderPage title="About UCverse" />}
+            />
 
-        <p className="mt-6 max-w-lg text-muted-foreground">
-          More than merchandise.
-          A part of your university journey.
-        </p>
+            <Route
+              path="search"
+              element={<PlaceholderPage title="Search" />}
+            />
 
-        <Button className="mt-8 h-12 rounded-full px-8">
-          Shop collection
-        </Button>
+            <Route
+              path="favorites"
+              element={<PlaceholderPage title="Favorites" />}
+            />
 
-      </main>
+            <Route
+              path="cart"
+              element={<PlaceholderPage title="Shopping Bag" />}
+            />
 
+            <Route
+              path="help"
+              element={<PlaceholderPage title="Help Center" />}
+            />
+
+            <Route
+              path="privacy"
+              element={<PlaceholderPage title="Privacy Policy" />}
+            />
+
+          </Route>
+
+          {/* Authentication */}
+          <Route element={<AuthLayout />}>
+
+            <Route element={<GuestRoute />}>
+
+              <Route
+                path="login"
+                element={<LoginPage />}
+              />
+
+              <Route
+                path="forgot-password"
+                element={<ForgotPasswordPage />}
+              />
+
+            </Route>
+
+            <Route
+              path="register"
+              element={<RegisterPage />}
+            />
+
+            <Route
+              path="verify-email"
+              element={<VerifyEmailPage />}
+            />
+
+          </Route>
+
+          {/* Customer protected routes */}
+          <Route
+            element={
+              <ProtectedRoute
+                allowedRoles={["CUSTOMER"]}
+              />
+            }
+          >
+
+            <Route
+              path="/account/dashboard"
+              element={<CustomerDashboard />}
+            />
+
+          </Route>
+
+          {/* Admin protected routes */}
+          <Route
+            element={
+              <ProtectedRoute
+                allowedRoles={["ADMIN"]}
+              />
+            }
+          >
+
+            <Route
+              path="/admin/dashboard"
+              element={<AdminDashboard />}
+            />
+
+          </Route>
+
+          {/* Not found */}
+          <Route
+            path="*"
+            element={
+              <PlaceholderPage title="Page Not Found" />
+            }
+          />
+
+        </Routes>
+
+      </AuthProvider>
     </BrowserRouter>
   );
 }
