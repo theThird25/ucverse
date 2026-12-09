@@ -1,35 +1,35 @@
+
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   FormProvider,
   useForm,
-  type FieldPath,
 } from "react-hook-form";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
-
+import type { FieldPath } from "react-hook-form";
 import type { User } from "firebase/auth";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+
+import {
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  CircleAlert,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import RegistrationProgress from
-  "@/components/auth/registration/RegistrationProgress";
+import AuthHeading from "@/components/auth/AuthHeading";
 
-import PersonalInformationStep from
-  "@/components/auth/registration/PersonalInformationStep";
+import RegistrationProgress from "@/components/auth/registration/RegistrationProgress";
+import PersonalInformationStep from "@/components/auth/registration/PersonalInformationStep";
+import AddressInformationStep from "@/components/auth/registration/AddressInformationStep";
+import AccountSecurityStep from "@/components/auth/registration/AccountSecurityStep";
 
-import AddressInformationStep from
-  "@/components/auth/registration/AddressInformationStep";
-
-import AccountSecurityStep from
-  "@/components/auth/registration/AccountSecurityStep";
-
-import {
-  registerSchema,
-  type RegisterFormValues,
-} from "@/schemas/auth.schema";
+import { registerSchema } from "@/schemas/auth.schema";
+import type { RegisterFormValues } from "@/schemas/auth.schema";
 
 import { auth } from "@/lib/firebase";
 import { authService } from "@/services/auth.service";
@@ -48,14 +48,18 @@ const stepFields: FieldPath<RegisterFormValues>[][] = [
     "gender",
     "genderDescription",
   ],
-  [
-    "location",
-  ],
+  ["location"],
   [
     "password",
     "confirmPassword",
     "privacyConsent",
   ],
+];
+
+const stepDescriptions = [
+  "Enter your personal information to create your UCverse membership.",
+  "Provide your address and location information.",
+  "Secure your account and review the privacy notice.",
 ];
 
 export default function RegisterPage() {
@@ -124,6 +128,13 @@ export default function RegisterPage() {
     formState: { isSubmitting },
   } = form;
 
+  function scrollToTop() {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
   async function handleNext() {
     setServerError(null);
 
@@ -138,10 +149,7 @@ export default function RegisterPage() {
       Math.min(previous + 1, 2)
     );
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    scrollToTop();
   }
 
   function handleBack() {
@@ -151,10 +159,7 @@ export default function RegisterPage() {
       Math.max(previous - 1, 0)
     );
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    scrollToTop();
   }
 
   async function onSubmit(values: RegisterFormValues) {
@@ -165,6 +170,7 @@ export default function RegisterPage() {
     try {
       let firebaseUser = createdUser;
 
+      // Create Firebase authentication account.
       if (!firebaseUser) {
         if (auth.currentUser) {
           setServerError(
@@ -184,6 +190,7 @@ export default function RegisterPage() {
         throw new Error("Registration session changed.");
       }
 
+      // Update Firebase display name.
       stage = "display-name";
 
       await authService.updateDisplayName(
@@ -191,6 +198,7 @@ export default function RegisterPage() {
         values
       );
 
+      // Create customer profile.
       if (!profileSaved) {
         stage = "profile";
 
@@ -227,6 +235,7 @@ export default function RegisterPage() {
         setProfileSaved(true);
       }
 
+      // Send email verification.
       stage = "verification";
 
       await authService.verifyEmail(firebaseUser);
@@ -234,8 +243,13 @@ export default function RegisterPage() {
       navigate("/verify-email", {
         replace: true,
       });
+
     } catch (error) {
-      console.error("Registration failed:", stage, error);
+      console.error(
+        "Registration failed:",
+        stage,
+        error
+      );
 
       if (stage === "profile") {
         setServerError(
@@ -255,31 +269,24 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[520px] py-8">
+    <div className="w-full space-y-8">
+
       {/* Heading */}
-      <div className="mb-8 space-y-3">
-        <p className="text-xs font-semibold uppercase
-                      tracking-widest text-muted-foreground">
-          UCverse membership
+      <AuthHeading
+        eyebrow="UCverse membership"
+        title="Become a UCverse member."
+        description="Create your account and discover merchandise that represents your university pride."
+      />
+
+      {/* Registration progress */}
+      <RegistrationProgress
+        currentStep={currentStep}
+      />
+
+      <div className="border-t pt-6">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {stepDescriptions[currentStep]}
         </p>
-
-        <h1 className="text-4xl font-black leading-tight
-                       tracking-tighter sm:text-5xl">
-          Become a UCverse member.
-        </h1>
-
-        <p className="text-sm leading-relaxed
-                      text-muted-foreground">
-          Create your account and discover merchandise
-          that represents your university pride.
-        </p>
-      </div>
-
-      {/* Progress */}
-      <div className="mb-8">
-        <RegistrationProgress
-          currentStep={currentStep}
-        />
       </div>
 
       {/* Registration form */}
@@ -299,33 +306,42 @@ export default function RegisterPage() {
                 const invalidStep = stepFields.findIndex(
                   (fields) =>
                     fields.some(
-                      (field) =>
-                        field in errors
+                      (field) => field in errors
                     )
                 );
 
-                if (invalidStep >= 0 && !createdUser) {
+                if (
+                  invalidStep >= 0 &&
+                  !createdUser
+                ) {
                   setCurrentStep(invalidStep);
+                  scrollToTop();
                 }
               }
             )(event);
           }}
           className="space-y-8"
         >
+
+          {/* Server errors */}
           {serverError && (
             <div
               role="alert"
-              className="rounded-lg border
-                         border-destructive/30
-                         bg-destructive/5 p-4
-                         text-sm text-destructive"
+              className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
             >
-              {serverError}
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+
+              <span>
+                {serverError}
+              </span>
             </div>
           )}
 
+          {/* Current registration step */}
           <fieldset
-            disabled={isSubmitting || Boolean(createdUser)}
+            disabled={
+              isSubmitting || Boolean(createdUser)
+            }
             className="min-w-0"
           >
             {currentStep === 0 && (
@@ -341,15 +357,16 @@ export default function RegisterPage() {
             )}
           </fieldset>
 
-          {/* Navigation buttons */}
-          <div className="flex items-center gap-3">
+          {/* Navigation */}
+          <div className="flex items-center gap-3 border-t pt-6">
+
             {currentStep > 0 && !createdUser && (
               <Button
                 type="button"
                 variant="outline"
                 disabled={isSubmitting}
                 onClick={handleBack}
-                className="h-12 rounded-full px-6"
+                className="h-14 rounded-lg px-6"
               >
                 <ArrowLeft className="size-4" />
                 Back
@@ -360,7 +377,7 @@ export default function RegisterPage() {
               <Button
                 type="button"
                 onClick={handleNext}
-                className="h-12 flex-1 rounded-full"
+                className="h-14 flex-1 rounded-lg font-semibold"
               >
                 Continue
                 <ArrowRight className="size-4" />
@@ -369,7 +386,7 @@ export default function RegisterPage() {
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="h-12 flex-1 rounded-full"
+                className="h-14 flex-1 rounded-lg font-semibold"
               >
                 {isSubmitting ? (
                   <>
@@ -379,28 +396,38 @@ export default function RegisterPage() {
                 ) : createdUser ? (
                   "Retry registration"
                 ) : (
-                  "Create account"
+                  <>
+                    Create account
+                    <ArrowRight className="size-4" />
+                  </>
                 )}
               </Button>
             )}
+
           </div>
+
         </form>
       </FormProvider>
 
       {/* Existing account */}
       {!createdUser && (
-        <p className="mt-8 text-center text-sm
-                      text-muted-foreground">
-          Already a UCverse member?{" "}
+        <div className="space-y-4 border-t pt-6">
+
+          <p className="text-center text-sm text-muted-foreground">
+            Already a UCverse member?
+          </p>
+
           <Link
             to="/login"
-            className="font-semibold text-foreground
-                       underline underline-offset-4"
+            className="flex h-14 w-full items-center justify-center gap-3 rounded-lg border text-sm font-semibold transition-colors hover:bg-secondary"
           >
-            Sign in
+            Sign in to your account
+            <ArrowRight className="size-4" />
           </Link>
-        </p>
+
+        </div>
       )}
+
     </div>
   );
 }

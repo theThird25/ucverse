@@ -1,18 +1,23 @@
+
 import { useState } from "react";
-import { Link } from "react-router-dom";
+
+import {
+  Link,
+  NavLink,
+  useNavigate,
+} from "react-router-dom";
 
 import {
   Search,
-  Heart,
   ShoppingBag,
   Menu,
-  ChevronRight,
   UserRound,
   LogOut,
+  X,
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
+import { useCart } from "@/hooks/useCart";
 
 import {
   Sheet,
@@ -24,17 +29,22 @@ import {
 } from "@/components/ui/sheet";
 
 const navigation = [
+  { label: "Home", href: "/" },
   { label: "New & Featured", href: "/shop?sort=new" },
   { label: "Shop", href: "/shop" },
   { label: "About", href: "/about" },
 ];
 
 export default function Navbar() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  // Authentication
   const { user, loading, logout } = useAuth();
+  const { cartCount } = useCart();
+
+  const navigate = useNavigate();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const dashboardPath =
     user?.role === "ADMIN"
@@ -46,362 +56,312 @@ export default function Navbar() {
       ? "Admin Dashboard"
       : "My Account";
 
-  const closeMenu = () => setMenuOpen(false);
-
+  // Handle user logout.
   async function handleLogout() {
     setLoggingOut(true);
 
     try {
       await logout();
-      closeMenu();
+      setMenuOpen(false);
+      navigate("/");
     } catch {
-      window.alert("Unable to sign out. Please try again.");
+      window.alert(
+        "Unable to sign out. Please try again."
+      );
     } finally {
       setLoggingOut(false);
     }
   }
 
+  // Handle product search.
+  function handleSearch() {
+    const query = searchQuery.trim();
+
+    if (!query) return;
+
+    navigate(
+      `/shop?search=${encodeURIComponent(query)}`
+    );
+
+    setSearchOpen(false);
+    setMenuOpen(false);
+    setSearchQuery("");
+  }
+
   return (
-    <header className="sticky top-0 z-50 w-full bg-background">
-
-      {/* Top navigation */}
-      <div className="hidden bg-secondary md:block">
-        <div className="page-container flex h-9 items-center justify-between">
-
-          <Link
-            to="/"
-            className="text-xs font-bold tracking-tight"
-          >
-            UCverse
-          </Link>
-
-          <nav
-            aria-label="Account navigation"
-            className="flex items-center gap-4 text-xs font-medium"
-          >
-            <Link
-              to="/help"
-              className="hover:text-muted-foreground"
-            >
-              Help
-            </Link>
-
-            {!loading && (
-              user ? (
-                <>
-                  <span className="h-3 w-px bg-border" />
-
-                  <Link
-                    to={dashboardPath}
-                    className="hover:text-muted-foreground"
-                  >
-                    {accountLabel}
-                  </Link>
-
-                  <span className="h-3 w-px bg-border" />
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    className="cursor-pointer hover:text-muted-foreground disabled:opacity-50"
-                  >
-                    {loggingOut
-                      ? "Signing out..."
-                      : "Sign Out"}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="h-3 w-px bg-border" />
-
-                  <Link
-                    to="/register"
-                    className="hover:text-muted-foreground"
-                  >
-                    Join Us
-                  </Link>
-
-                  <span className="h-3 w-px bg-border" />
-
-                  <Link
-                    to="/login"
-                    className="hover:text-muted-foreground"
-                  >
-                    Sign In
-                  </Link>
-                </>
-              )
-            )}
-          </nav>
-
-        </div>
-      </div>
+    <header className="sticky top-0 z-50 border-b bg-background">
 
       {/* Main navigation */}
-      <div className="page-container grid h-16 grid-cols-[1fr_auto] items-center lg:h-[72px] lg:grid-cols-[1fr_auto_1fr]">
-
-        {/* Logo */}
-        <Link
-          to="/"
-          aria-label="UCverse home"
-          className="w-fit text-2xl font-black italic tracking-tighter sm:text-3xl"
-        >
-          UCverse.
-        </Link>
+      <div className="page-container grid h-18 grid-cols-[1fr_auto_1fr] items-center">
 
         {/* Desktop navigation */}
         <nav
           aria-label="Main navigation"
-          className="hidden items-center gap-8 lg:flex"
+          className="hidden items-center gap-6 lg:flex"
         >
           {navigation.map((item) => (
-            <Link
+            <NavLink
               key={item.label}
               to={item.href}
-              className="relative whitespace-nowrap text-sm font-semibold after:absolute after:-bottom-2 after:left-0 after:h-0.5 after:w-0 after:bg-foreground after:transition-all hover:after:w-full"
+              end={item.href === "/"}
+              className={({ isActive }) =>
+                `whitespace-nowrap text-sm transition-colors ${
+                  isActive
+                    ? "font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`
+              }
             >
               {item.label}
-            </Link>
+            </NavLink>
           ))}
         </nav>
 
-        {/* Right-side actions */}
-        <div className="flex items-center justify-end gap-1">
-
-          {/* Desktop search */}
-          <Link
-            to="/search"
-            aria-label="Search products"
-            className="mr-2 hidden h-10 w-36 items-center gap-2 rounded-full bg-secondary px-4 transition-colors hover:bg-border xl:flex"
-          >
-            <Search className="size-5" />
-
-            <span className="text-sm text-muted-foreground">
-              Search
-            </span>
-          </Link>
-
-          {/* Compact search */}
-          <Link
-            to="/search"
-            aria-label="Search products"
-            className="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary xl:hidden"
-          >
-            <Search className="size-5" />
-          </Link>
-
-          {/* Account */}
-          {!loading && (
-            <Link
-              to={user ? dashboardPath : "/login"}
-              aria-label={user ? accountLabel : "Sign in"}
-              className="hidden size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary sm:inline-flex"
-            >
-              <UserRound className="size-5" />
-            </Link>
-          )}
-
-          {/* Favorites */}
-          <Link
-            to="/favorites"
-            aria-label="Favorites"
-            className="hidden size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary sm:inline-flex"
-          >
-            <Heart className="size-5" />
-          </Link>
-
-          {/* Shopping bag */}
-          <Link
-            to="/cart"
-            aria-label="Shopping bag"
-            className="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary"
-          >
-            <ShoppingBag className="size-5" />
-          </Link>
-
-          {/* Mobile menu */}
+        {/* Mobile navigation */}
+        <div className="lg:hidden">
           <Sheet
             open={menuOpen}
             onOpenChange={setMenuOpen}
           >
             <SheetTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-10 rounded-full lg:hidden"
-                  aria-label="Open navigation menu"
-                />
-              }
+              aria-label="Open navigation"
+              className="flex size-10 items-center justify-center"
             >
               <Menu className="size-6" />
             </SheetTrigger>
 
             <SheetContent
-              side="right"
-              className="w-full max-w-[380px] overflow-y-auto"
+              side="left"
+              className="w-[85%] max-w-sm"
             >
-              <SheetHeader className="px-6 pt-8">
-                <SheetTitle className="text-left text-3xl font-black italic tracking-tighter">
+              <SheetHeader>
+                <SheetTitle className="text-3xl font-black italic tracking-tighter">
                   UCverse.
                 </SheetTitle>
 
-                <SheetDescription className="sr-only">
-                  UCverse mobile navigation
+                <SheetDescription>
+                  Your campus. Your identity.
                 </SheetDescription>
               </SheetHeader>
 
-              {/* Authenticated user information */}
-              {!loading && user && (
-                <div className="mx-6 mt-4 flex items-center gap-3 rounded-lg bg-secondary p-4">
-
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-background">
-                    <UserRound className="size-5" />
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
-                      {user.name || "UCverse Member"}
-                    </p>
-
-                    <p className="truncate text-xs text-muted-foreground">
-                      {user.email}
-                    </p>
-
-                    <p className="mt-1 text-xs font-medium">
-                      {user.role === "ADMIN"
-                        ? "Administrator"
-                        : "Member"}
-                    </p>
-                  </div>
-
-                </div>
-              )}
-
-              {/* Main mobile links */}
+              {/* Mobile navigation links */}
               <nav
                 aria-label="Mobile navigation"
-                className="mt-6 flex flex-col px-6"
+                className="flex flex-col gap-1 px-5"
               >
                 {navigation.map((item) => (
                   <Link
                     key={item.label}
                     to={item.href}
-                    onClick={closeMenu}
-                    className="flex items-center justify-between py-4 text-2xl font-semibold tracking-tight"
+                    onClick={() => setMenuOpen(false)}
+                    className="border-b py-4 text-lg font-medium"
                   >
                     {item.label}
-
-                    <ChevronRight className="size-5" />
                   </Link>
                 ))}
-              </nav>
 
-              {/* Secondary mobile links */}
-              <div className="mx-6 mt-6 border-t border-border pt-6">
-
-                {!loading && user && (
-                  <Link
-                    to={dashboardPath}
-                    onClick={closeMenu}
-                    className="flex items-center gap-4 py-3"
-                  >
-                    <UserRound className="size-5" />
-
-                    {accountLabel}
-                  </Link>
-                )}
-
-                <Link
-                  to="/favorites"
-                  onClick={closeMenu}
-                  className="flex items-center gap-4 py-3"
-                >
-                  <Heart className="size-5" />
-
-                  Favorites
-                </Link>
-
+                {/* Mobile shopping bag */}
                 <Link
                   to="/cart"
-                  onClick={closeMenu}
-                  className="flex items-center gap-4 py-3"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center justify-between border-b py-4 text-lg font-medium"
                 >
-                  <ShoppingBag className="size-5" />
+                  <span className="flex items-center gap-3">
+                    <ShoppingBag className="size-5" />
+                    Shopping bag
+                  </span>
 
-                  Shopping Bag
+                  {cartCount > 0 && (
+                    <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-black px-2 text-xs font-semibold text-white">
+                      {cartCount > 99 ? "99+" : cartCount}
+                    </span>
+                  )}
                 </Link>
 
-              </div>
-
-              {/* Account section */}
-              <div className="space-y-5 px-6 py-8">
-
+                {/* Mobile authentication */}
                 {!loading && (
-                  user ? (
-                    <>
-                      <p className="text-xl font-medium leading-relaxed text-muted-foreground">
-                        Welcome to your UCverse community.
-                      </p>
+                  <div className="mt-5 flex flex-col gap-4">
+                    {user ? (
+                      <>
+                        <Link
+                          to={dashboardPath}
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-3 text-sm"
+                        >
+                          <UserRound className="size-5" />
+                          {accountLabel}
+                        </Link>
 
-                      <Button
-                        variant="outline"
-                        onClick={handleLogout}
-                        disabled={loggingOut}
-                        className="h-11 w-full rounded-full"
-                      >
-                        <LogOut className="size-4" />
+                        <button
+                          type="button"
+                          disabled={loggingOut}
+                          onClick={handleLogout}
+                          className="flex items-center gap-3 text-sm disabled:opacity-50"
+                        >
+                          <LogOut className="size-5" />
 
-                        {loggingOut
-                          ? "Signing out..."
-                          : "Sign Out"}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-xl font-medium leading-relaxed text-muted-foreground">
-                        Be part of the UCverse community.
-                      </p>
-
-                      <div className="flex flex-wrap gap-3">
+                          {loggingOut
+                            ? "Signing out..."
+                            : "Sign out"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <Link
+                          to="/login"
+                          onClick={() => setMenuOpen(false)}
+                          className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-medium text-primary-foreground"
+                        >
+                          Sign in
+                        </Link>
 
                         <Link
                           to="/register"
-                          onClick={closeMenu}
-                          className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/80"
+                          onClick={() => setMenuOpen(false)}
+                          className="rounded-lg border px-5 py-3 text-center text-sm font-medium"
                         >
-                          Join Us
+                          Create account
                         </Link>
-
-                        <Link
-                          to="/login"
-                          onClick={closeMenu}
-                          className="inline-flex h-11 items-center justify-center rounded-full border border-border px-6 text-sm font-semibold transition-colors hover:bg-secondary"
-                        >
-                          Sign In
-                        </Link>
-
-                      </div>
-                    </>
-                  )
+                      </>
+                    )}
+                  </div>
                 )}
-
-                <Link
-                  to="/help"
-                  onClick={closeMenu}
-                  className="block text-sm text-muted-foreground hover:text-foreground"
-                >
-                  Need help?
-                </Link>
-
-              </div>
-
+              </nav>
             </SheetContent>
           </Sheet>
+        </div>
 
+        {/* Brand logo */}
+        <Link
+          to="/"
+          aria-label="UCverse homepage"
+          className="text-2xl font-black italic tracking-tighter sm:text-3xl"
+        >
+          UCverse.
+        </Link>
+
+        {/* Right navigation */}
+        <div className="flex items-center justify-end gap-1 sm:gap-3">
+
+          {/* Search button */}
+          <button
+            type="button"
+            aria-label={
+              searchOpen
+                ? "Close search"
+                : "Search products"
+            }
+            aria-expanded={searchOpen}
+            aria-controls="navbar-search"
+            onClick={() => setSearchOpen(!searchOpen)}
+            className="flex size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary"
+          >
+            {searchOpen ? (
+              <X className="size-5" />
+            ) : (
+              <Search className="size-5" />
+            )}
+          </button>
+
+          {/* Account button */}
+          {!loading && (
+            <Link
+              to={user ? dashboardPath : "/login"}
+              aria-label={
+                user ? accountLabel : "Sign in"
+              }
+              className="hidden size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary sm:flex"
+            >
+              <UserRound className="size-5" />
+            </Link>
+          )}
+
+          {/* Shopping bag with live counter */}
+          <Link
+            to="/cart"
+            aria-label={`Shopping bag, ${cartCount} items`}
+            className="relative flex size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary"
+          >
+            <ShoppingBag className="size-5" />
+
+            {cartCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1 text-[10px] font-semibold text-white"
+              >
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            )}
+          </Link>
+
+          {/* Desktop logout button */}
+          {user && !loading && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              aria-label="Sign out"
+              className="hidden size-10 items-center justify-center rounded-full transition-colors hover:bg-secondary disabled:opacity-50 lg:flex"
+            >
+              <LogOut className="size-5" />
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Expandable search panel */}
+      {searchOpen && (
+        <div
+          id="navbar-search"
+          className="border-t bg-background"
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleSearch();
+            }}
+            className="page-container flex items-center gap-4 py-5"
+          >
+            <Search className="size-5 shrink-0 text-muted-foreground" />
+
+            <input
+              autoFocus
+              type="search"
+              aria-label="Search merchandise"
+              placeholder="Search merchandise..."
+              value={searchQuery}
+              onChange={(event) =>
+                setSearchQuery(event.target.value)
+              }
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setSearchOpen(false);
+                }
+              }}
+              className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
+            />
+
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+                className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-secondary"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+
+            <button
+              type="submit"
+              disabled={!searchQuery.trim()}
+              className="rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Search
+            </button>
+          </form>
+        </div>
+      )}
     </header>
   );
 }

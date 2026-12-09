@@ -1,16 +1,21 @@
-import { useState } from "react";
 
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { LoaderCircle } from "lucide-react";
+import {
+  ArrowRight,
+  LoaderCircle,
+  CircleAlert,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+import AuthHeading from "@/components/auth/AuthHeading";
 import PasswordInput from "@/components/auth/PasswordInput";
 
 import { authService } from "@/services/auth.service";
@@ -28,6 +33,7 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+
     defaultValues: {
       email: "",
       password: "",
@@ -40,52 +46,44 @@ export default function LoginPage() {
 
     try {
       await authService.login(values);
-
-      // GuestRoute automatically redirects the
-      // authenticated user to the correct dashboard.
     } catch (error) {
       setServerError(getAuthErrorMessage(error));
     }
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-9">
 
-      {/* Heading */}
-      <div className="space-y-3">
-        <p className="eyebrow">
-          Your UCverse account
-        </p>
+      <AuthHeading
+        eyebrow="Your UCverse account"
+        title="Welcome back."
+        description="Sign in to manage your account, explore campus merchandise and track your orders."
+      />
 
-        <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl">
-          Welcome back.
-        </h1>
-
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Enter your details to sign in to your
-          UCverse account.
-        </p>
-      </div>
-
-      {/* Login form */}
       <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="space-y-5"
         noValidate
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-6"
       >
 
+        {/* Authentication error */}
         {serverError && (
           <div
             role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+            className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
           >
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
             {serverError}
           </div>
         )}
 
         {/* Email */}
-        <div className="space-y-2">
-          <Label htmlFor="email">
+        <div className="space-y-3">
+
+          <Label
+            htmlFor="email"
+            className="text-xs font-semibold"
+          >
             Email address
           </Label>
 
@@ -94,21 +92,32 @@ export default function LoginPage() {
             type="email"
             placeholder="you@example.com"
             autoComplete="email"
-            className="h-12"
+            className="h-14 rounded-lg bg-transparent px-4"
             aria-invalid={Boolean(errors.email)}
+            aria-describedby={
+              errors.email ? "email-error" : undefined
+            }
             {...register("email")}
           />
 
           {errors.email && (
-            <p className="text-xs text-destructive">
+            <p
+              id="email-error"
+              className="text-xs text-destructive"
+            >
               {errors.email.message}
             </p>
           )}
+
         </div>
 
         {/* Password */}
-        <div className="space-y-2">
-          <Label htmlFor="password">
+        <div className="space-y-3">
+
+          <Label
+            htmlFor="password"
+            className="text-xs font-semibold"
+          >
             Password
           </Label>
 
@@ -117,20 +126,29 @@ export default function LoginPage() {
             placeholder="Enter your password"
             autoComplete="current-password"
             aria-invalid={Boolean(errors.password)}
+            aria-describedby={
+              errors.password
+                ? "password-error"
+                : undefined
+            }
             {...register("password")}
           />
 
           {errors.password && (
-            <p className="text-xs text-destructive">
+            <p
+              id="password-error"
+              className="text-xs text-destructive"
+            >
               {errors.password.message}
             </p>
           )}
+
         </div>
 
         {/* Session options */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
 
             <input
               type="checkbox"
@@ -139,22 +157,23 @@ export default function LoginPage() {
             />
 
             Remember me
+
           </label>
 
           <Link
             to="/forgot-password"
-            className="text-sm font-medium underline underline-offset-4"
+            className="text-xs font-semibold underline underline-offset-4"
           >
             Forgot password?
           </Link>
 
         </div>
 
-        {/* Submit */}
+        {/* Sign in */}
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="h-12 w-full rounded-full text-sm font-semibold"
+          className="h-14 w-full rounded-lg text-sm font-semibold"
         >
           {isSubmitting ? (
             <>
@@ -162,25 +181,42 @@ export default function LoginPage() {
               Signing in...
             </>
           ) : (
-            "Sign In"
+            <>
+              Sign in
+              <ArrowRight className="size-4" />
+            </>
           )}
         </Button>
 
       </form>
 
-      {/* Registration link */}
-      <div className="border-t border-border pt-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Not a member?{" "}
+      {/* Registration */}
+      <div className="space-y-4 border-t pt-7">
 
-          <Link
-            to="/register"
-            className="font-semibold text-foreground underline underline-offset-4"
-          >
-            Join Us
-          </Link>
+        <p className="text-center text-sm text-muted-foreground">
+          New to UCverse?
         </p>
+
+        <Link
+          to="/register"
+          className="flex h-14 w-full items-center justify-center gap-3 rounded-lg border text-sm font-semibold transition-colors hover:bg-secondary"
+        >
+          Create an account
+          <ArrowRight className="size-4" />
+        </Link>
+
       </div>
+
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">
+        Learn how we handle your information in our{" "}
+        <Link
+          to="/privacy"
+          className="underline underline-offset-4"
+        >
+          Privacy Notice
+        </Link>
+        .
+      </p>
 
     </div>
   );

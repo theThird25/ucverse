@@ -1,142 +1,75 @@
-import { useEffect, useState } from "react";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
-} from "lucide-react";
-
+import { useState, useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const announcements = [
-  {
-    title: "Your campus. Your community. Your UCverse.",
-    linkText: "Explore the collection",
-    href: "/shop",
-  },
-  {
-    title: "Everyday essentials for every UC journey.",
-    linkText: "Discover merchandise",
-    href: "/shop",
-  },
-  {
-    title: "Be part of the UCverse community.",
-    linkText: "Join us today",
-    href: "/register",
-  },
+  "Your campus. Your community. Your UCverse.",
+  "Discover your everyday campus essentials.",
+  "Wear your pride. Own your identity.",
 ];
 
 export default function AnnouncementBar() {
   const [current, setCurrent] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
-    if (
-      paused ||
-      hovered ||
-      focused ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
+    const interval = setInterval(() => {
       setCurrent(
-        (previous) => (previous + 1) % announcements.length
+        (prev) => (prev + 1) % announcements.length
       );
     }, 5000);
 
-    return () => window.clearInterval(interval);
-  }, [paused, hovered, focused]);
+    return () => clearInterval(interval);
+  }, []);
 
-  const previousAnnouncement = () => {
+  const previous = () => {
     setCurrent(
-      (previous) =>
-        (previous - 1 + announcements.length) %
+      (prev) =>
+        (prev - 1 + announcements.length) %
         announcements.length
     );
   };
 
-  const nextAnnouncement = () => {
+  const next = () => {
     setCurrent(
-      (previous) => (previous + 1) % announcements.length
+      (prev) => (prev + 1) % announcements.length
     );
   };
 
-  const announcement = announcements[current];
-
   return (
-    <section
-      aria-label="Store announcements"
-      className="border-b border-border bg-secondary"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setFocused(false);
-        }
-      }}
-    >
-      <div className="mx-auto flex min-h-[76px] max-w-3xl items-center justify-between gap-2 px-3 sm:px-6">
-
-        {/* Previous announcement */}
+    <div className="bg-black text-white">
+      <div className="mx-auto flex min-h-12 max-w-3xl items-center justify-between gap-4 px-4">
         <button
           type="button"
-          onClick={previousAnnouncement}
+          onClick={previous}
           aria-label="Previous announcement"
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-border"
+          className="p-2 transition-opacity hover:opacity-60"
         >
-          <ChevronLeft className="size-5" />
+          <ChevronLeft size={18} />
         </button>
 
-        {/* Announcement content */}
-        <div
-          className="flex-1 py-3 text-center"
-          aria-live={paused ? "polite" : "off"}
-        >
+        <div className="flex-1 py-2 text-center">
           <p className="text-xs font-medium sm:text-sm">
-            {announcement.title}
+            {announcements[current]}
           </p>
 
           <Link
-            to={announcement.href}
-            className="mt-1 inline-block text-xs font-semibold underline underline-offset-4"
+            to="/shop"
+            className="text-xs underline underline-offset-4"
           >
-            {announcement.linkText}
+            Shop now
           </Link>
         </div>
 
-        {/* Next announcement */}
         <button
           type="button"
-          onClick={nextAnnouncement}
+          onClick={next}
           aria-label="Next announcement"
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-border"
+          className="p-2 transition-opacity hover:opacity-60"
         >
-          <ChevronRight className="size-5" />
+          <ChevronRight size={18} />
         </button>
-
-        {/* Pause rotation */}
-        <button
-          type="button"
-          onClick={() => setPaused((previous) => !previous)}
-          aria-label={
-            paused ? "Play announcements" : "Pause announcements"
-          }
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-border"
-        >
-          {paused ? (
-            <Play className="size-3" />
-          ) : (
-            <Pause className="size-3" />
-          )}
-        </button>
-
       </div>
-    </section>
+    </div>
   );
 }

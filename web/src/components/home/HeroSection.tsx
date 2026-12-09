@@ -1,99 +1,66 @@
-import { useState } from "react";
+
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { products } from "@/data/product";
 
 export default function HeroSection() {
-  const [imageFailed, setImageFailed] = useState(false);
-
   return (
-    <section aria-labelledby="hero-heading">
+    <section
+      className="page-container pt-14 text-center md:pt-20"
+      aria-labelledby="hero-heading"
+    >
+      {/* Hero label */}
+      <p className="eyebrow mb-5">
+        The campus collection / UCverse
+      </p>
 
-      {/* Campaign image */}
-      <div className="w-full">
+      {/* Main heading */}
+      <h1
+        id="hero-heading"
+        className="display-heading mx-auto max-w-5xl"
+      >
+        Wear your pride.
+        <br />
+        Own your{" "}
+        <span className="inline-block rounded-full border border-foreground px-[0.2em] pb-[0.06em]">
+          identity.
+        </span>
+      </h1>
 
-        {!imageFailed ? (
-          <picture className="block">
+      {/* Description */}
+      <p className="mx-auto mt-6 max-w-lg text-sm leading-relaxed text-muted-foreground md:text-base">
+        Your campus. Your community. Everyday essentials
+        for every UC journey.
+      </p>
 
-            {/* Mobile image */}
-            <source
-              media="(max-width: 767px)"
-              srcSet="/images/hero/hero-mobile.webp"
-            />
+      {/* Shop button */}
+      <Link
+        to="/shop"
+        className="mt-8 inline-flex min-h-12 items-center gap-5 rounded-lg bg-primary px-8 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-80"
+      >
+        SHOP NOW
+        <ArrowRight size={18} />
+      </Link>
 
-            {/* Desktop image */}
+      {/* Arch-shaped merchandise images */}
+      <div className="mx-auto mt-12 grid max-w-5xl grid-cols-3 items-end gap-2 sm:gap-5 md:mt-16">
+        {products.slice(0, 3).map((product, index) => (
+          <Link
+            key={product.id}
+            to={`/shop?category=${product.category}`}
+            className={`group overflow-hidden rounded-t-full bg-secondary ${
+              index === 1
+                ? "aspect-[3/5]"
+                : "aspect-[3/4]"
+            }`}
+          >
             <img
-              src="/images/hero/hero-desktop.webp"
-              alt="UCverse campus merchandise collection"
-              className="aspect-[3/4] w-full object-cover object-center md:aspect-[21/10] md:max-h-[720px]"
-              fetchPriority="high"
-              loading="eager"
-              onError={() => setImageFailed(true)}
+              src={product.image}
+              alt={product.name}
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
             />
-
-          </picture>
-        ) : (
-
-          /* Temporary fallback */
-          <div className="flex aspect-[3/4] w-full flex-col items-center justify-center bg-[#003b71] px-6 text-center text-white md:aspect-[21/10] md:max-h-[720px]">
-
-            <span className="mb-4 text-xs font-medium uppercase tracking-[0.3em]">
-              The Campus Collection
-            </span>
-
-            <span className="text-6xl font-black italic tracking-tighter sm:text-8xl lg:text-[140px]">
-              UCverse.
-            </span>
-
-            <span className="mt-4 text-sm uppercase tracking-widest">
-              Made for your journey
-            </span>
-
-          </div>
-        )}
-
-      </div>
-
-      {/* Hero content */}
-      <div className="page-container flex flex-col items-center py-10 text-center md:py-16">
-
-        <p className="eyebrow mb-4">
-          The UCverse Collection
-        </p>
-
-        <h1
-          id="hero-heading"
-          className="display-heading uppercase"
-        >
-          Wear Your Pride.
-        </h1>
-
-        <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted-foreground md:text-base">
-
-          Your campus. Your community. Your identity.
-
-          <br className="hidden sm:block" />
-
-          Discover essentials made for every UC journey.
-
-        </p>
-
-        {/* Call-to-action buttons */}
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-
-          <Link
-            to="/shop"
-            className="inline-flex h-12 items-center justify-center rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/80"
-          >
-            Shop Collection
           </Link>
-
-          <Link
-            to="/about"
-            className="inline-flex h-12 items-center justify-center rounded-full border border-border px-7 text-sm font-semibold transition-colors hover:bg-secondary"
-          >
-            Explore UCverse
-          </Link>
-
-        </div>
+        ))}
       </div>
     </section>
   );
