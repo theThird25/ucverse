@@ -1,70 +1,94 @@
 import type { LocationOption } from "@/types/location.types";
 
-const BASE_URL =
-  import.meta.env.VITE_PSGC_API_URL ||
-  "https://psgc.cloud/api/v2";
+const BASE_URL = (
+  import.meta.env.VITE_PSGC_API_URL || "/psgc"
+).replace(/\/$/, "");
 
 async function fetchLocations(
   endpoint: string,
   signal?: AbortSignal
 ): Promise<LocationOption[]> {
-  const response = await fetch(
-    `${BASE_URL}${endpoint}`,
-    { signal }
-  );
+  const url = `${BASE_URL}${endpoint}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+    },
+    signal,
+  });
 
   if (!response.ok) {
-    throw new Error("Unable to load locations.");
+    throw new Error(
+      `PSGC request failed: ${response.status} ${response.statusText}`
+    );
   }
 
-  const data: unknown = await response.json();
+  const result = await response.json();
 
-  if (!Array.isArray(data)) {
-    throw new Error("Invalid location API response.");
+  // Support both direct arrays and wrapped responses.
+  const items = Array.isArray(result)
+    ? result
+    : result?.data;
+
+  if (!Array.isArray(items)) {
+    console.error("Unexpected PSGC response:", result);
+
+    throw new Error("Invalid PSGC response format.");
   }
 
-  return (data as LocationOption[]).sort(
-    (a, b) => a.name.localeCompare(b.name)
-  );
+  return items
+    .map((item) => ({
+      code: String(item.code),
+      name: String(item.name),
+    }))
+    .sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
 }
 
 export const locationService = {
-  getRegions: (signal?: AbortSignal) =>
-    fetchLocations("/regions", signal),
+  getRegions(signal?: AbortSignal) {
+    return fetchLocations("/regions", signal);
+  },
 
-  getProvinces: (
+  getProvinces(
     regionCode: string,
     signal?: AbortSignal
-  ) =>
-    fetchLocations(
+  ) {
+    return fetchLocations(
       `/regions/${encodeURIComponent(regionCode)}/provinces`,
       signal
-    ),
+    );
+  },
 
-  getCitiesByRegion: (
+  getCitiesByRegion(
     regionCode: string,
     signal?: AbortSignal
-  ) =>
-    fetchLocations(
+  ) {
+    return fetchLocations(
       `/regions/${encodeURIComponent(regionCode)}/cities-municipalities`,
       signal
-    ),
+    );
+  },
 
-  getCitiesByProvince: (
+  getCitiesByProvince(
     provinceCode: string,
     signal?: AbortSignal
-  ) =>
-    fetchLocations(
+  ) {
+    return fetchLocations(
       `/provinces/${encodeURIComponent(provinceCode)}/cities-municipalities`,
       signal
-    ),
+    );
+  },
 
-  getBarangays: (
+  getBarangays(
     cityCode: string,
     signal?: AbortSignal
-  ) =>
-    fetchLocations(
+  ) {
+    return fetchLocations(
       `/cities-municipalities/${encodeURIComponent(cityCode)}/barangays`,
       signal
-    ),
+    );
+  },
 };
