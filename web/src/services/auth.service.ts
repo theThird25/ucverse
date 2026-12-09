@@ -8,9 +8,8 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   updateProfile,
+  type User,
 } from "firebase/auth";
-
-import type { User } from "firebase/auth";
 
 import { auth } from "@/lib/firebase";
 
@@ -45,11 +44,24 @@ export const authService = {
       credentials.password
     );
 
-    await updateProfile(result.user, {
-      displayName: credentials.name,
-    });
-
     return result.user;
+  },
+
+  async updateDisplayName(
+    user: User,
+    credentials: RegisterCredentials
+  ) {
+    const displayName = [
+      credentials.firstName,
+      credentials.middleName,
+      credentials.lastName,
+    ]
+      .filter((name) => name?.trim())
+      .join(" ");
+
+    await updateProfile(user, {
+      displayName,
+    });
   },
 
   async logout() {
@@ -65,14 +77,16 @@ export const authService = {
   },
 
   async getRole(user: User): Promise<UserRole> {
-    const token = await user.getIdTokenResult();
+    const result = await user.getIdTokenResult();
 
-    return token.claims.admin === true
+    return result.claims.admin === true
       ? "ADMIN"
       : "CUSTOMER";
   },
 
   async getToken() {
-    return auth.currentUser?.getIdToken() ?? null;
+    return auth.currentUser
+      ? auth.currentUser.getIdToken()
+      : null;
   },
 };

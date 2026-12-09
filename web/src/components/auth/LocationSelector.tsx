@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { Label } from "@/components/ui/label";
 import { locationService } from "@/services/location.service";
 
 import type { UserLocation } from "@/types/auth.types";
@@ -16,12 +17,12 @@ interface LocationFieldProps {
   label: string;
   value: string;
   options: LocationOption[];
-  placeholder: string;
-  loading?: boolean;
+  onChange: (code: string) => void;
   disabled?: boolean;
+  loading?: boolean;
   error?: boolean;
   onRetry?: () => void;
-  onChange: (code: string) => void;
+  placeholder: string;
 }
 
 function LocationField({
@@ -29,33 +30,28 @@ function LocationField({
   label,
   value,
   options,
-  placeholder,
-  loading,
+  onChange,
   disabled,
+  loading,
   error,
   onRetry,
-  onChange,
+  placeholder,
 }: LocationFieldProps) {
   return (
     <div className="space-y-2">
-      <label
-        htmlFor={id}
-        className="text-sm font-medium"
-      >
-        {label}
-      </label>
+      <Label htmlFor={id}>{label}</Label>
 
       <select
         id={id}
         value={value}
         disabled={disabled || loading || error}
-        onChange={(event) =>
-          onChange(event.target.value)
-        }
-        className="h-12 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition-colors focus:border-foreground focus:ring-1 focus:ring-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        onChange={(event) => onChange(event.target.value)}
+        className="h-12 w-full rounded-lg border
+                   border-input bg-background px-3
+                   text-sm disabled:opacity-50"
       >
         <option value="">
-          {loading ? "Loading locations..." : placeholder}
+          {loading ? "Loading..." : placeholder}
         </option>
 
         {options.map((option) => (
@@ -79,7 +75,7 @@ function LocationField({
             onClick={onRetry}
             className="text-xs font-medium underline"
           >
-            Try again
+            Retry
           </button>
         </div>
       )}
@@ -90,34 +86,48 @@ function LocationField({
 export default function LocationSelector({
   value,
   onChange,
-  disabled,
+  disabled = false,
 }: LocationSelectorProps) {
   const regions = useQuery({
-    queryKey: ["locations", "regions"],
+    queryKey: ["psgc", "regions"],
     queryFn: ({ signal }) =>
       locationService.getRegions(signal),
   });
 
-  const cities = useQuery({
-    queryKey: [
-      "locations",
-      "cities",
-      value.regionCode,
-    ],
+  const provinces = useQuery({
+    queryKey: ["psgc", "provinces", value.regionCode],
     queryFn: ({ signal }) =>
-      locationService.getCitiesByRegion(
+      locationService.getProvinces(
         value.regionCode,
         signal
       ),
     enabled: Boolean(value.regionCode),
   });
 
-  const barangays = useQuery({
+  const cities = useQuery({
     queryKey: [
-      "locations",
-      "barangays",
-      value.cityCode,
+      "psgc",
+      "cities",
+      value.regionCode,
+      value.provinceCode,
     ],
+
+    queryFn: ({ signal }) =>
+      value.provinceCode
+        ? locationService.getCitiesByProvince(
+            value.provinceCode,
+            signal
+          )
+        : locationService.getCitiesByRegion(
+            value.regionCode,
+            signal
+          ),
+
+    enabled: Boolean(value.regionCode),
+  });
+
+  const barangays = useQuery({
+    queryKey: ["psgc", "barangays", value.cityCode],
     queryFn: ({ signal }) =>
       locationService.getBarangays(
         value.cityCode,
@@ -128,22 +138,43 @@ export default function LocationSelector({
 
   function handleRegionChange(code: string) {
     const selected = regions.data?.find(
-      (region) => region.code === code
+      (item) => item.code === code
     );
 
     onChange({
+      ...value,
       regionCode: code,
       regionName: selected?.name ?? "",
+      provinceCode: "",
+      provinceName: "",
       cityCode: "",
       cityName: "",
       barangayCode: "",
       barangayName: "",
+      zipCode: "",
+    });
+  }
+
+  function handleProvinceChange(code: string) {
+    const selected = provinces.data?.find(
+      (item) => item.code === code
+    );
+
+    onChange({
+      ...value,
+      provinceCode: code,
+      provinceName: selected?.name ?? "",
+      cityCode: "",
+      cityName: "",
+      barangayCode: "",
+      barangayName: "",
+      zipCode: "",
     });
   }
 
   function handleCityChange(code: string) {
     const selected = cities.data?.find(
-      (city) => city.code === code
+      (item) => item.code === code
     );
 
     onChange({
@@ -152,12 +183,13 @@ export default function LocationSelector({
       cityName: selected?.name ?? "",
       barangayCode: "",
       barangayName: "",
+      zipCode: "",
     });
   }
 
   function handleBarangayChange(code: string) {
     const selected = barangays.data?.find(
-      (barangay) => barangay.code === code
+      (item) => item.code === code
     );
 
     onChange({
@@ -168,53 +200,63 @@ export default function LocationSelector({
   }
 
   return (
-    <fieldset className="space-y-4">
-      <legend className="mb-3 text-lg font-semibold tracking-tight">
-        Where are you from?
-      </legend>
-
-      <p className="text-sm text-muted-foreground">
-        Select your current residential location.
-      </p>
-
+    <div className="space-y-4">
       <LocationField
         id="region"
-        label="Region"
+        label="Region *"
+        placeholder="Select region"
         value={value.regionCode}
         options={regions.data ?? []}
-        placeholder="Select region"
-        loading={regions.isLoading}
-        disabled={disabled}
-        error={regions.isError}
-        onRetry={() => void regions.refetch()}
         onChange={handleRegionChange}
+        loading={regions.isFetching}
+        error={regions.isError}
+        disabled={disabled}
+        onRetry={() => void regions.refetch()}
       />
 
       <LocationField
+        id="province"
+        label="State / Province"
+        placeholder="All cities / No province selected"
+        value={value.provinceCode ?? ""}
+        options={provinces.data ?? []}
+        onChange={handleProvinceChange}
+        loading={provinces.isFetching}
+        error={provinces.isError}
+        disabled={disabled || !value.regionCode}
+        onRetry={() => void provinces.refetch()}
+      />
+
+      <p className="text-xs text-muted-foreground">
+        You may leave the province unselected to
+        find cities directly within your region.
+      </p>
+
+      <LocationField
         id="city"
-        label="City / Municipality"
+        label="City / Municipality *"
+        placeholder="Select city or municipality"
         value={value.cityCode}
         options={cities.data ?? []}
-        placeholder="Select city or municipality"
-        loading={cities.isLoading}
-        disabled={disabled || !value.regionCode}
-        error={cities.isError}
-        onRetry={() => void cities.refetch()}
         onChange={handleCityChange}
+        loading={cities.isFetching}
+        error={cities.isError}
+        disabled={disabled || !value.regionCode}
+        onRetry={() => void cities.refetch()}
       />
 
       <LocationField
         id="barangay"
-        label="Barangay"
+        label="Barangay *"
+        placeholder="Select barangay"
         value={value.barangayCode}
         options={barangays.data ?? []}
-        placeholder="Select barangay"
-        loading={barangays.isLoading}
-        disabled={disabled || !value.cityCode}
-        error={barangays.isError}
-        onRetry={() => void barangays.refetch()}
         onChange={handleBarangayChange}
+        loading={barangays.isFetching}
+        error={barangays.isError}
+        disabled={disabled || !value.cityCode}
+        onRetry={() => void barangays.refetch()}
       />
-    </fieldset>
+    </div>
   );
 }

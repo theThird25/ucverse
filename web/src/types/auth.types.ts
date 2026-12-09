@@ -8,7 +8,16 @@ export type VerificationStatus =
   | "VERIFIED"
   | "REJECTED";
 
+export type Gender =
+  | "MALE"
+  | "FEMALE"
+  | "NON_BINARY"
+  | "SELF_DESCRIBED"
+  | "PREFER_NOT_TO_SAY";
+
 export interface UserLocation {
+  country: string;
+
   regionCode: string;
   regionName: string;
 
@@ -20,14 +29,32 @@ export interface UserLocation {
 
   barangayCode: string;
   barangayName: string;
+
+  streetAddress: string;
+  zipCode: string;
 }
 
-export interface AuthUser {
-  uid: string;
+export interface PersonalInformation {
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+
   email: string;
-  name: string;
-  role: UserRole;
-  emailVerified: boolean;
+  contactNumber: string;
+  username: string;
+
+  dateOfBirth?: string;
+  gender?: Gender;
+  genderDescription?: string;
+}
+
+export interface RegisterCredentials
+  extends PersonalInformation {
+  password: string;
+  confirmPassword: string;
+
+  location: UserLocation;
+  privacyConsent: boolean;
 }
 
 export interface LoginCredentials {
@@ -36,12 +63,10 @@ export interface LoginCredentials {
   rememberMe: boolean;
 }
 
-export interface RegisterCredentials {
-  name: string;
+export interface AuthUser {
+  uid: string;
   email: string;
-  contactNumber: string;
-  password: string;
-  confirmPassword: string;
-  location: UserLocation;
-  privacyConsent: boolean;
+  name: string;
+  role: UserRole;
+  emailVerified: boolean;
 }
