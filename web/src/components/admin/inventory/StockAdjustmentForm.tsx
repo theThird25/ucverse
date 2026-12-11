@@ -1,313 +1,312 @@
 
-import {
-  useState,
-  type FormEvent,
-} from "react";
+import { useState } from "react";
 
-import {
-  ArrowRight,
-  Plus,
-  Minus,
-  Equal,
-  Save,
-} from "lucide-react";
+import { toast } from "sonner";
 
-import {
-  adjustProductStock,
-  type Product,
-} from "@/data/product";
+import type {
+  InventoryItem,
+  InventoryAdjustmentRequest,
+  ManualInventoryOperation,
+} from "@/types/inventory.types";
 
-type AdjustmentType =
-  | "ADD"
-  | "REMOVE"
-  | "SET";
+interface Props {
 
-interface StockAdjustmentFormProps {
-  product: Product;
-  onClose: () => void;
-  onSaved: () => void;
+  product: InventoryItem;
+
+  submitting: boolean;
+
+  onSubmit: (
+    request: InventoryAdjustmentRequest
+  ) => Promise<unknown>;
+
+  onCancel: () => void;
 }
 
 export default function StockAdjustmentForm({
   product,
-  onClose,
-  onSaved,
-}: StockAdjustmentFormProps) {
-  const [type, setType] =
-    useState<AdjustmentType>("ADD");
+  submitting,
+  onSubmit,
+  onCancel,
+}: Props) {
+
+  const [size, setSize] = useState(
+    product.sizes[0] ?? ""
+  );
+
+  const [operation, setOperation] =
+    useState<ManualInventoryOperation>(
+      "STOCK_IN"
+    );
 
   const [quantity, setQuantity] =
-    useState("");
+    useState("1");
 
   const [reason, setReason] =
     useState("");
 
-  const [error, setError] =
-    useState("");
+  const currentStock =
+    product.stockBySize[size] ?? 0;
 
   const amount = Number(quantity);
 
-  const newStock =
-    type === "ADD"
-      ? product.stock + amount
-      : type === "REMOVE"
-        ? product.stock - amount
+  const validQuantity =
+    quantity.trim() !== "" &&
+    Number.isInteger(amount) &&
+    amount >= 0 &&
+    amount <= 100000 &&
+    (operation === "ADJUSTMENT" || amount > 0);
+
+  const nextStock =
+    operation === "STOCK_IN"
+      ? currentStock + amount
+      : operation === "STOCK_OUT"
+        ? currentStock - amount
         : amount;
 
-  const isValid =
-    quantity.trim() !== "" &&
-    Number.isSafeInteger(amount) &&
-    amount >= (type === "SET" ? 0 : 1) &&
-    Number.isSafeInteger(newStock) &&
-    newStock >= 0 &&
-    newStock !== product.stock &&
-    reason.trim().length > 0;
+  const valid =
+    validQuantity &&
+    nextStock >= 0 &&
+    nextStock <= 1000000 &&
+    product.sizes.includes(size) &&
+    reason.trim().length > 0 &&
+    reason.trim().length <= 500;
 
-  const options = [
-    {
-      value: "ADD" as const,
-      label: "Add stock",
-      icon: Plus,
-    },
-    {
-      value: "REMOVE" as const,
-      label: "Remove stock",
-      icon: Minus,
-    },
-    {
-      value: "SET" as const,
-      label: "Set stock",
-      icon: Equal,
-    },
-  ];
-
-  function handleSubmit(
-    event: FormEvent<HTMLFormElement>
+  async function handleSubmit(
+    event: React.FormEvent<HTMLFormElement>
   ) {
+
     event.preventDefault();
 
-    setError("");
-
-    if (!isValid) {
-      setError(
-        "Provide a valid quantity and adjustment reason."
-      );
-      return;
-    }
+    if (!valid || submitting) return;
 
     try {
-      adjustProductStock(
-        product.id,
-        newStock,
-        reason
+
+      await onSubmit({
+        productId: product.productId,
+        size,
+        operation,
+        quantity: amount,
+        reason: reason.trim(),
+      });
+
+      toast.success(
+        "Inventory updated successfully."
       );
 
-      onSaved();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to adjust stock."
+      onCancel();
+
+    } catch (error) {
+
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to update inventory."
       );
     }
   }
 
+  const inputClass =
+    "w-full rounded-md border border-neutral-200 bg-white px-3 py-3 text-sm outline-none focus:border-black";
+
   return (
+
     <form
       onSubmit={handleSubmit}
-      className="space-y-6"
+      className="space-y-5"
     >
 
-      {/* Product information */}
-      <div className="flex items-center gap-4 rounded-xl border p-4">
+      <div>
+        <h3 className="text-xl font-semibold">
+          Adjust inventory
+        </h3>
 
-        <img
-          src={product.image}
-          alt={product.name}
-          className="size-20 rounded-lg bg-secondary object-cover"
+        <p className="mt-1 text-sm text-neutral-500">
+          {product.productName}
+        </p>
+      </div>
+
+      <div className="space-y-2">
+
+        <label
+          htmlFor="inventory-size"
+          className="text-sm font-medium"
+        >
+          Product size
+        </label>
+
+        <select
+          id="inventory-size"
+          className={inputClass}
+          value={size}
+          onChange={(event) =>
+            setSize(event.target.value)
+          }
+        >
+          {product.sizes.map((item) => (
+
+            <option key={item} value={item}>
+
+              {item} — {product.stockBySize[item] ?? 0} units
+
+            </option>
+
+          ))}
+        </select>
+
+      </div>
+
+      <div className="space-y-2">
+
+        <label
+          htmlFor="inventory-operation"
+          className="text-sm font-medium"
+        >
+          Operation
+        </label>
+
+        <select
+          id="inventory-operation"
+          className={inputClass}
+          value={operation}
+          onChange={(event) =>
+            setOperation(
+              event.target.value as ManualInventoryOperation
+            )
+          }
+        >
+
+          <option value="STOCK_IN">
+            Stock in
+          </option>
+
+          <option value="STOCK_OUT">
+            Stock out
+          </option>
+
+          <option value="ADJUSTMENT">
+            Set actual quantity
+          </option>
+
+        </select>
+
+      </div>
+
+      <div className="space-y-2">
+
+        <label
+          htmlFor="inventory-quantity"
+          className="text-sm font-medium"
+        >
+
+          {operation === "ADJUSTMENT"
+            ? "Actual stock count"
+            : "Quantity"}
+
+        </label>
+
+        <input
+          id="inventory-quantity"
+          type="number"
+          min={operation === "ADJUSTMENT" ? 0 : 1}
+          max={100000}
+          step={1}
+          value={quantity}
+          onChange={(event) =>
+            setQuantity(event.target.value)
+          }
+          className={inputClass}
+          required
         />
+
+      </div>
+
+      <div className="space-y-2">
+
+        <label
+          htmlFor="inventory-reason"
+          className="text-sm font-medium"
+        >
+          Reason
+        </label>
+
+        <textarea
+          id="inventory-reason"
+          value={reason}
+          onChange={(event) =>
+            setReason(event.target.value)
+          }
+          placeholder="Enter the reason for this adjustment..."
+          maxLength={500}
+          rows={3}
+          required
+          className={inputClass}
+        />
+
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 rounded-lg bg-neutral-100 p-4">
 
         <div>
 
-          <h3 className="font-semibold">
-            {product.name}
-          </h3>
-
-          <p className="mt-1 text-xs capitalize text-muted-foreground">
-            {product.category}
+          <p className="text-xs text-neutral-500">
+            Current stock
           </p>
 
-          <p className="mt-3 text-sm font-medium">
-            Current stock: {product.stock}
+          <p className="mt-1 text-2xl font-semibold">
+            {currentStock}
+          </p>
+
+        </div>
+
+        <div>
+
+          <p className="text-xs text-neutral-500">
+            Updated stock
+          </p>
+
+          <p
+            className={`mt-1 text-2xl font-semibold ${
+              nextStock < 0
+                ? "text-red-600"
+                : "text-neutral-900"
+            }`}
+          >
+            {validQuantity ? nextStock : "—"}
           </p>
 
         </div>
 
       </div>
 
-      {/* Adjustment type */}
-      <section>
+      {nextStock < 0 && (
 
-        <h3 className="mb-3 text-sm font-semibold">
-          Adjustment type
-        </h3>
-
-        <div className="grid grid-cols-3 gap-2">
-
-          {options.map((option) => {
-            const Icon = option.icon;
-
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={type === option.value}
-                onClick={() => {
-                  setType(option.value);
-                  setQuantity("");
-                }}
-                className={`flex min-h-20 flex-col items-center justify-center gap-2 rounded-lg border p-3 text-xs font-medium ${
-                  type === option.value
-                    ? "border-foreground bg-foreground text-background"
-                    : "hover:bg-secondary"
-                }`}
-              >
-                <Icon className="size-5" />
-                {option.label}
-              </button>
-            );
-          })}
-
-        </div>
-
-      </section>
-
-      {/* Quantity */}
-      <label className="block">
-
-        <span className="mb-2 block text-sm font-medium">
-          {type === "SET"
-            ? "New stock quantity"
-            : "Quantity to adjust"}
-        </span>
-
-        <input
-          required
-          type="number"
-          min={type === "SET" ? 0 : 1}
-          step="1"
-          value={quantity}
-          onChange={(event) =>
-            setQuantity(event.target.value)
-          }
-          className="h-12 w-full rounded-lg border bg-background px-4 text-sm"
-          placeholder="Enter quantity"
-        />
-
-      </label>
-
-      {/* Reason */}
-      <label className="block">
-
-        <span className="mb-2 block text-sm font-medium">
-          Adjustment reason
-        </span>
-
-        <textarea
-          required
-          rows={4}
-          maxLength={300}
-          value={reason}
-          onChange={(event) =>
-            setReason(event.target.value)
-          }
-          placeholder="Example: New merchandise delivery"
-          className="w-full resize-y rounded-lg border bg-background p-3 text-sm"
-        />
-
-      </label>
-
-      {/* Stock preview */}
-      <section className="rounded-xl bg-secondary/60 p-5">
-
-        <p className="mb-4 text-xs font-medium text-muted-foreground">
-          Adjustment preview
+        <p className="text-sm text-red-600">
+          Insufficient inventory for this operation.
         </p>
 
-        <div className="flex items-center justify-between gap-4">
-
-          <div>
-
-            <p className="text-xs text-muted-foreground">
-              Current stock
-            </p>
-
-            <p className="mt-2 text-3xl font-bold">
-              {product.stock}
-            </p>
-
-          </div>
-
-          <ArrowRight className="size-5 text-muted-foreground" />
-
-          <div className="text-right">
-
-            <p className="text-xs text-muted-foreground">
-              New stock
-            </p>
-
-            <p
-              className={`mt-2 text-3xl font-bold ${
-                newStock < 0
-                  ? "text-red-600"
-                  : ""
-              }`}
-            >
-              {quantity === "" ||
-              !Number.isFinite(newStock)
-                ? "—"
-                : newStock}
-            </p>
-
-          </div>
-
-        </div>
-
-        {newStock < 0 && (
-          <p className="mt-4 text-xs text-red-700">
-            Stock cannot be negative.
-          </p>
-        )}
-
-      </section>
-
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg bg-red-50 p-4 text-sm text-red-700"
-        >
-          {error}
-        </p>
       )}
 
-      {/* Form actions */}
-      <div className="flex justify-end gap-3 border-t pt-5">
+      <div className="flex gap-3">
 
         <button
           type="button"
-          onClick={onClose}
-          className="h-11 rounded-lg border px-5 text-sm font-medium"
+          onClick={onCancel}
+          disabled={submitting}
+          className="flex-1 rounded-md border border-neutral-200 px-4 py-3 text-sm font-medium"
         >
           Cancel
         </button>
 
         <button
           type="submit"
-          disabled={!isValid}
-          className="inline-flex h-11 items-center gap-2 rounded-lg bg-foreground px-5 text-sm font-medium text-background disabled:opacity-40"
+          disabled={!valid || submitting}
+          className="flex-1 rounded-md bg-black px-4 py-3 text-sm font-medium text-white disabled:opacity-40"
         >
-          <Save className="size-4" />
-          Save adjustment
+
+          {submitting
+            ? "Updating..."
+            : "Confirm adjustment"}
+
         </button>
 
       </div>

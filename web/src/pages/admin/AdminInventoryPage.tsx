@@ -1,51 +1,57 @@
 
-import {
-  useState,
-  useMemo,
-} from "react";
+import { useMemo, useState } from "react";
 
 import {
-  Search,
   Package,
-  PackageCheck,
-  TriangleAlert,
+  Layers,
+  AlertTriangle,
   PackageX,
-  SlidersHorizontal,
+  RefreshCw,
+  Search,
   History,
-  CheckCircle2,
+  X,
 } from "lucide-react";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { useInventory } from "@/hooks/useInventory";
 
-import {
-  getStockStatus,
-  getStockMovements,
-  LOW_STOCK_THRESHOLD,
-} from "@/data/product";
+import StockAdjustmentForm from
+  "@/components/admin/inventory/StockAdjustmentForm";
 
-import { useProducts } from "@/hooks/useProducts";
-
-import AdminPageHeading from "@/components/admin/AdminPageHeading";
-
-import ProductStatus, {
+import type {
+  InventoryItem,
   StockStatus,
-} from "@/components/admin/products/ProductStatus";
+} from "@/types/inventory.types";
 
-import StockAdjustmentForm from "@/components/admin/inventory/StockAdjustmentForm";
+const statusLabels: Record<StockStatus, string> = {
+  IN_STOCK: "In stock",
+  LOW_STOCK: "Low stock",
+  OUT_OF_STOCK: "Out of stock",
+};
+
+const statusStyles: Record<StockStatus, string> = {
+  IN_STOCK: "bg-green-50 text-green-700",
+  LOW_STOCK: "bg-amber-50 text-amber-700",
+  OUT_OF_STOCK: "bg-red-50 text-red-700",
+};
 
 export default function AdminInventoryPage() {
-  const products = useProducts();
 
-  const [search, setSearch] =
-    useState("");
+  const {
+    inventory,
+    transactions,
+    loading,
+    transactionsLoading,
+    error,
+    transactionsError,
+    refresh,
+    adjustStock,
+    adjusting,
+  } = useInventory();
 
-  const [status, setStatus] =
-    useState("all");
+  const [search, setSearch] = useState("");
+
+  const [filter, setFilter] =
+    useState<StockStatus | "ALL">("ALL");
 
   const [tab, setTab] =
     useState<"inventory" | "history">(
@@ -55,119 +61,155 @@ export default function AdminInventoryPage() {
   const [selectedId, setSelectedId] =
     useState<string | null>(null);
 
-  const [notice, setNotice] =
-    useState("");
+  const selectedProduct: InventoryItem | undefined =
+    inventory.find(
+      (product) => product.productId === selectedId
+    );
 
-  const selectedProduct = products.find(
-    (product) => product.id === selectedId
-  );
-
-  const activeProducts = products.filter(
+  const activeProducts = inventory.filter(
     (product) => product.isActive
   );
 
-  const totalUnits = products.reduce(
-    (total, product) =>
-      total + product.stock,
+  const totalStock = inventory.reduce(
+    (sum, product) => sum + product.stock,
     0
   );
 
-  const statistics = [
+  const lowStockCount = activeProducts.filter(
+    (product) =>
+      product.stockStatus === "LOW_STOCK"
+  ).length;
+
+  const outOfStockCount = activeProducts.filter(
+    (product) =>
+      product.stockStatus === "OUT_OF_STOCK"
+  ).length;
+
+  const filteredInventory = useMemo(() => {
+
+    const keyword =
+      search.trim().toLowerCase();
+
+    return inventory.filter((product) => {
+
+      const matchesSearch =
+        product.productName
+          .toLowerCase()
+          .includes(keyword) ||
+        product.category
+          .toLowerCase()
+          .includes(keyword);
+
+      const matchesFilter =
+        filter === "ALL" ||
+        product.stockStatus === filter;
+
+      return matchesSearch && matchesFilter;
+    });
+
+  }, [inventory, search, filter]);
+
+  const stats = [
     {
-      label: "Total units",
-      value: totalUnits,
+      label: "Total products",
+      value: inventory.length,
       icon: Package,
-      color: "bg-secondary text-foreground",
     },
     {
-      label: "In stock",
-      value: activeProducts.filter(
-        (product) =>
-          product.stock > LOW_STOCK_THRESHOLD
-      ).length,
-      icon: PackageCheck,
-      color: "bg-green-50 text-green-700",
+      label: "Total stock",
+      value: totalStock,
+      icon: Layers,
     },
     {
       label: "Low stock",
-      value: activeProducts.filter(
-        (product) =>
-          product.stock > 0 &&
-          product.stock <= LOW_STOCK_THRESHOLD
-      ).length,
-      icon: TriangleAlert,
-      color: "bg-amber-50 text-amber-700",
+      value: lowStockCount,
+      icon: AlertTriangle,
     },
     {
       label: "Out of stock",
-      value: activeProducts.filter(
-        (product) => product.stock === 0
-      ).length,
+      value: outOfStockCount,
       icon: PackageX,
-      color: "bg-red-50 text-red-700",
     },
   ];
 
-  const filteredProducts = useMemo(() => {
-    return products
-      .filter((product) => {
-        const matchesSearch =
-          product.name
-            .toLowerCase()
-            .includes(search.trim().toLowerCase());
-
-        const matchesStatus =
-          status === "all" ||
-          getStockStatus(product.stock) === status;
-
-        return matchesSearch && matchesStatus;
-      })
-      .sort((a, b) => a.stock - b.stock);
-  }, [products, search, status]);
-
-  const movements = getStockMovements();
-
-  function handleSaved() {
-    setSelectedId(null);
-    setNotice("Stock adjusted successfully.");
-  }
-
   return (
-    <div className="space-y-6">
 
-      <AdminPageHeading
-        title="Inventory"
-        description="Monitor merchandise availability, adjust stock quantities and review inventory movements."
-      />
+    <div className="space-y-8">
+
+      {/* Page heading */}
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+
+        <div>
+
+          <p className="text-xs uppercase tracking-widest text-neutral-500">
+            Product management
+          </p>
+
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+            Inventory
+          </h1>
+
+          <p className="mt-2 text-sm text-neutral-500">
+            Manage product availability, stock levels
+            and inventory transactions.
+          </p>
+
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          disabled={loading || adjusting}
+          className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-neutral-100 disabled:opacity-50"
+        >
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+
+      </div>
+
+      {/* Error message */}
+
+      {error && (
+
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+
+          {error.message}
+
+        </div>
+      )}
 
       {/* Statistics */}
+
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
 
-        {statistics.map((item) => {
-          const Icon = item.icon;
+        {stats.map((stat) => {
+
+          const Icon = stat.icon;
 
           return (
+
             <div
-              key={item.label}
-              className="rounded-xl border bg-background p-5"
+              key={stat.label}
+              className="rounded-xl border bg-white p-5"
             >
 
               <div className="flex items-center justify-between gap-2">
 
-                <p className="text-xs font-medium text-muted-foreground">
-                  {item.label}
+                <p className="text-sm text-neutral-500">
+                  {stat.label}
                 </p>
 
-                <div
-                  className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.color}`}
-                >
-                  <Icon className="size-4" />
-                </div>
+                <Icon
+                  size={18}
+                  className="text-neutral-500"
+                />
 
               </div>
 
-              <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums">
-                {item.value}
+              <p className="mt-4 text-3xl font-semibold">
+                {stat.value.toLocaleString()}
               </p>
 
             </div>
@@ -176,176 +218,215 @@ export default function AdminInventoryPage() {
 
       </div>
 
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
-        >
-          <CheckCircle2 className="size-5" />
+      {/* Navigation tabs */}
 
-          <span className="flex-1">
-            {notice}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => setNotice("")}
-            className="text-xs font-medium"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Low stock notice */}
-      <div className="flex items-start gap-3 rounded-xl border bg-background p-4">
-
-        <TriangleAlert className="size-5 shrink-0 text-amber-600" />
-
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Products with {LOW_STOCK_THRESHOLD} or
-          fewer available units are classified
-          as low stock. Products with zero units
-          cannot be added to the shopping cart.
-          Stock is currently tracked per product,
-          not per individual size.
-        </p>
-
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-2 border-b">
+      <div className="flex gap-6 border-b">
 
         <button
           type="button"
           onClick={() => setTab("inventory")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium ${
+          className={`flex items-center gap-2 border-b-2 px-1 py-3 text-sm ${
             tab === "inventory"
-              ? "border-foreground text-foreground"
-              : "border-transparent text-muted-foreground"
+              ? "border-black font-medium"
+              : "border-transparent text-neutral-500"
           }`}
         >
-          <Package className="size-4" />
+
+          <Package size={16} />
+
           Inventory
+
         </button>
 
         <button
           type="button"
           onClick={() => setTab("history")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium ${
+          className={`flex items-center gap-2 border-b-2 px-1 py-3 text-sm ${
             tab === "history"
-              ? "border-foreground text-foreground"
-              : "border-transparent text-muted-foreground"
+              ? "border-black font-medium"
+              : "border-transparent text-neutral-500"
           }`}
         >
-          <History className="size-4" />
-          Stock history
+
+          <History size={16} />
+
+          Transaction history
+
         </button>
 
       </div>
 
-      {tab === "inventory" ? (
-        <section className="rounded-xl border bg-background">
+      {/* Inventory table */}
 
-          {/* Filters */}
-          <div className="flex flex-wrap gap-3 border-b p-5">
+      {tab === "inventory" && (
 
-            <div className="relative min-w-48 flex-1">
+        <div className="space-y-4">
 
-              <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+          <div className="flex flex-col gap-3 sm:flex-row">
+
+            <div className="flex flex-1 items-center gap-3 rounded-lg border px-4">
+
+              <Search
+                size={18}
+                className="text-neutral-400"
+              />
 
               <input
-                aria-label="Search inventory"
+                type="search"
                 value={search}
                 onChange={(event) =>
                   setSearch(event.target.value)
                 }
-                placeholder="Search inventory..."
-                className="h-11 w-full rounded-lg border bg-background pl-10 pr-3 text-sm"
+                placeholder="Search products..."
+                className="w-full bg-transparent py-3 text-sm outline-none"
               />
 
             </div>
 
             <select
-              aria-label="Filter stock status"
-              value={status}
+              value={filter}
               onChange={(event) =>
-                setStatus(event.target.value)
+                setFilter(
+                  event.target.value as
+                    StockStatus | "ALL"
+                )
               }
-              className="h-11 rounded-lg border bg-background px-3 text-sm"
+              className="rounded-lg border bg-white px-4 py-3 text-sm"
             >
-              <option value="all">
+
+              <option value="ALL">
                 All stock statuses
               </option>
+
               <option value="IN_STOCK">
                 In stock
               </option>
+
               <option value="LOW_STOCK">
                 Low stock
               </option>
+
               <option value="OUT_OF_STOCK">
                 Out of stock
               </option>
+
             </select>
 
           </div>
 
-          {/* Inventory table */}
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-xl border bg-white">
 
-            <table className="w-full min-w-[800px] text-left text-sm">
+            <table className="w-full min-w-[850px] text-left text-sm">
 
-              <thead className="border-b bg-secondary/40">
+              <thead className="border-b bg-neutral-50 text-neutral-500">
 
                 <tr>
 
-                  {[
-                    "Product",
-                    "Available stock",
-                    "Stock status",
-                    "Visibility",
-                    "Action",
-                  ].map((heading) => (
-                    <th
-                      key={heading}
-                      scope="col"
-                      className="px-5 py-4 text-xs font-medium text-muted-foreground"
-                    >
-                      {heading}
-                    </th>
-                  ))}
+                  <th className="p-4 font-medium">
+                    Product
+                  </th>
+
+                  <th className="p-4 font-medium">
+                    Category
+                  </th>
+
+                  <th className="p-4 font-medium">
+                    Stock by size
+                  </th>
+
+                  <th className="p-4 font-medium">
+                    Total stock
+                  </th>
+
+                  <th className="p-4 font-medium">
+                    Status
+                  </th>
+
+                  <th className="p-4 font-medium">
+                    Action
+                  </th>
 
                 </tr>
 
               </thead>
 
-              <tbody className="divide-y">
+              <tbody>
 
-                {filteredProducts.map((product) => (
+                {loading && (
+
+                  <tr>
+
+                    <td
+                      colSpan={6}
+                      className="p-12 text-center text-neutral-500"
+                    >
+
+                      Loading inventory...
+
+                    </td>
+
+                  </tr>
+                )}
+
+                {!loading &&
+                  filteredInventory.length === 0 && (
+
+                  <tr>
+
+                    <td
+                      colSpan={6}
+                      className="p-12 text-center text-neutral-500"
+                    >
+
+                      No inventory items found.
+
+                    </td>
+
+                  </tr>
+                )}
+
+                {!loading &&
+                  filteredInventory.map((product) => (
+
                   <tr
-                    key={product.id}
-                    className="hover:bg-secondary/20"
+                    key={product.productId}
+                    className="border-b last:border-0"
                   >
 
-                    <td className="px-5 py-4">
+                    <td className="p-4">
 
                       <div className="flex items-center gap-3">
 
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          className="size-14 shrink-0 rounded-lg bg-secondary object-cover"
-                        />
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-neutral-100">
+
+                          {product.image ? (
+
+                            <img
+                              src={product.image}
+                              alt={product.productName}
+                              className="h-full w-full object-cover"
+                            />
+
+                          ) : (
+
+                            <Package size={20} />
+
+                          )}
+
+                        </div>
 
                         <div>
 
-                          <p className="font-semibold">
-                            {product.name}
+                          <p className="font-medium">
+                            {product.productName}
                           </p>
 
-                          <p className="mt-1 text-xs capitalize text-muted-foreground">
-                            {product.category}
-                          </p>
+                          {!product.isActive && (
+
+                            <p className="text-xs text-neutral-500">
+                              Inactive
+                            </p>
+                          )}
 
                         </div>
 
@@ -353,42 +434,62 @@ export default function AdminInventoryPage() {
 
                     </td>
 
-                    <td className="px-5 py-4">
+                    <td className="p-4 capitalize">
+                      {product.category}
+                    </td>
 
-                      <span className="text-lg font-semibold tabular-nums">
-                        {product.stock}
+                    <td className="p-4">
+
+                      <div className="flex max-w-xs flex-wrap gap-1">
+
+                        {product.sizes.map((size) => (
+
+                          <span
+                            key={size}
+                            className="rounded border px-2 py-1 text-xs"
+                          >
+
+                            {size}:{" "}
+                            {product.stockBySize[size] ?? 0}
+
+                          </span>
+
+                        ))}
+
+                      </div>
+
+                    </td>
+
+                    <td className="p-4 font-medium">
+                      {product.stock}
+                    </td>
+
+                    <td className="p-4">
+
+                      <span
+                        className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${
+                          statusStyles[product.stockStatus]
+                        }`}
+                      >
+
+                        {statusLabels[product.stockStatus]}
+
                       </span>
 
-                      <span className="ml-1 text-xs text-muted-foreground">
-                        units
-                      </span>
-
                     </td>
 
-                    <td className="px-5 py-4">
-
-                      <StockStatus stock={product.stock} />
-
-                    </td>
-
-                    <td className="px-5 py-4">
-
-                      <ProductStatus active={product.isActive} />
-
-                    </td>
-
-                    <td className="px-5 py-4">
+                    <td className="p-4">
 
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedId(product.id);
-                          setNotice("");
-                        }}
-                        className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium hover:bg-secondary"
+                        onClick={() =>
+                          setSelectedId(product.productId)
+                        }
+                        className="whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium hover:bg-neutral-100"
                       >
-                        <SlidersHorizontal className="size-4" />
+
                         Adjust stock
+
                       </button>
 
                     </td>
@@ -402,175 +503,227 @@ export default function AdminInventoryPage() {
 
           </div>
 
-          {filteredProducts.length === 0 && (
-            <div className="p-12 text-center">
+        </div>
+      )}
 
-              <Package className="mx-auto size-9 text-muted-foreground" />
+      {/* Transaction history */}
 
-              <p className="mt-4 font-medium">
-                No inventory records found
-              </p>
+      {tab === "history" && (
+
+        <div className="space-y-4">
+
+          {transactionsError && (
+
+            <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+
+              {transactionsError.message}
 
             </div>
           )}
 
-          <div className="border-t p-5 text-xs text-muted-foreground">
-            Showing {filteredProducts.length} products
-          </div>
+          <div className="overflow-x-auto rounded-xl border bg-white">
 
-        </section>
-      ) : (
-        <section className="rounded-xl border bg-background">
+            <table className="w-full min-w-[900px] text-left text-sm">
 
-          <div className="border-b p-5">
+              <thead className="border-b bg-neutral-50 text-neutral-500">
 
-            <h2 className="font-semibold">
-              Stock adjustment history
-            </h2>
+                <tr>
 
-            <p className="mt-2 text-xs text-muted-foreground">
-              Local records of manual stock adjustments.
-            </p>
+                  {[
+                    "Product",
+                    "Size",
+                    "Operation",
+                    "Quantity",
+                    "Previous stock",
+                    "New stock",
+                    "Reason",
+                    "Date",
+                  ].map((heading) => (
 
-          </div>
+                    <th
+                      key={heading}
+                      className="p-4 font-medium"
+                    >
 
-          {movements.length > 0 ? (
-            <div className="overflow-x-auto">
+                      {heading}
 
-              <table className="w-full min-w-[850px] text-left text-sm">
+                    </th>
+                  ))}
 
-                <thead className="border-b bg-secondary/40">
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                {transactionsLoading && (
 
                   <tr>
 
-                    {[
-                      "Date",
-                      "Product",
-                      "Previous",
-                      "New stock",
-                      "Change",
-                      "Reason",
-                    ].map((heading) => (
-                      <th
-                        key={heading}
-                        scope="col"
-                        className="px-5 py-4 text-xs font-medium text-muted-foreground"
-                      >
-                        {heading}
-                      </th>
-                    ))}
+                    <td
+                      colSpan={8}
+                      className="p-12 text-center text-neutral-500"
+                    >
+
+                      Loading transactions...
+
+                    </td>
 
                   </tr>
+                )}
 
-                </thead>
+                {!transactionsLoading &&
+                  transactions.length === 0 && (
 
-                <tbody className="divide-y">
+                  <tr>
 
-                  {movements.map((movement) => (
-                    <tr key={movement.id}>
+                    <td
+                      colSpan={8}
+                      className="p-12 text-center text-neutral-500"
+                    >
 
-                      <td className="whitespace-nowrap px-5 py-4 text-xs text-muted-foreground">
-                        {new Date(
-                          movement.createdAt
-                        ).toLocaleString("en-PH")}
-                      </td>
+                      No inventory transactions found.
 
-                      <td className="px-5 py-4 font-medium">
-                        {movement.productName}
-                      </td>
+                    </td>
 
-                      <td className="px-5 py-4 tabular-nums">
-                        {movement.previousStock}
-                      </td>
+                  </tr>
+                )}
 
-                      <td className="px-5 py-4 tabular-nums">
-                        {movement.newStock}
-                      </td>
+                {!transactionsLoading &&
+                  transactions.map((transaction) => (
 
-                      <td
-                        className={`px-5 py-4 font-semibold tabular-nums ${
-                          movement.change > 0
-                            ? "text-green-700"
-                            : "text-red-700"
-                        }`}
-                      >
-                        {movement.change > 0
-                          ? "+"
-                          : ""}
-                        {movement.change}
-                      </td>
+                  <tr
+                    key={transaction.id}
+                    className="border-b last:border-0"
+                  >
 
-                      <td className="max-w-64 px-5 py-4 text-xs text-muted-foreground">
-                        {movement.reason}
-                      </td>
+                    <td className="p-4 font-medium">
+                      {transaction.productName}
+                    </td>
 
-                    </tr>
-                  ))}
+                    <td className="p-4">
+                      {transaction.size}
+                    </td>
 
-                </tbody>
+                    <td className="p-4">
 
-              </table>
+                      <span className="whitespace-nowrap rounded-full bg-neutral-100 px-3 py-1 text-xs">
 
-            </div>
-          ) : (
-            <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
+                        {transaction.operation.replace(
+                          /_/g,
+                          " "
+                        )}
 
-              <History className="size-9 text-muted-foreground" />
+                      </span>
 
-              <h3 className="font-semibold">
-                No stock adjustments yet
-              </h3>
+                    </td>
 
-              <p className="text-sm text-muted-foreground">
-                Manual stock adjustments will
-                appear here.
-              </p>
+                    <td className="p-4">
+                      {transaction.quantity}
+                    </td>
 
-            </div>
-          )}
+                    <td className="p-4">
+                      {transaction.previousStock}
+                    </td>
 
-        </section>
+                    <td className="p-4 font-medium">
+                      {transaction.newStock}
+                    </td>
+
+                    <td className="p-4">
+                      {transaction.reason}
+                    </td>
+
+                    <td className="whitespace-nowrap p-4 text-neutral-500">
+
+                      {transaction.createdAt
+                        ? new Date(
+                            transaction.createdAt
+                          ).toLocaleString("en-PH")
+                        : "—"}
+
+                    </td>
+
+                  </tr>
+                ))}
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+        </div>
       )}
 
       {/* Stock adjustment drawer */}
-      <Sheet
-        open={Boolean(selectedProduct)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedId(null);
-          }
-        }}
-      >
 
-        <SheetContent
-          side="right"
-          className="w-full overflow-y-auto p-6 sm:max-w-[500px]"
-        >
+      {selectedProduct && (
 
-          <SheetHeader className="mb-6">
+        <div className="fixed inset-0 z-50">
 
-            <SheetTitle className="text-xl font-bold">
-              Adjust stock
-            </SheetTitle>
+          <button
+            type="button"
+            aria-label="Close stock adjustment"
+            onClick={() => {
+              if (!adjusting) {
+                setSelectedId(null);
+              }
+            }}
+            className="absolute inset-0 bg-black/40"
+          />
 
-            <p className="text-sm text-muted-foreground">
-              Update available merchandise quantities.
-            </p>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Adjust stock"
+            className="absolute right-0 top-0 h-full w-full max-w-lg overflow-y-auto bg-white shadow-xl"
+          >
 
-          </SheetHeader>
+            <div className="flex items-center justify-between border-b p-6">
 
-          {selectedProduct && (
-            <StockAdjustmentForm
-              key={selectedProduct.id}
-              product={selectedProduct}
-              onClose={() => setSelectedId(null)}
-              onSaved={handleSaved}
-            />
-          )}
+              <div>
 
-        </SheetContent>
+                <h2 className="text-xl font-semibold">
+                  Adjust stock
+                </h2>
 
-      </Sheet>
+                <p className="mt-1 text-sm text-neutral-500">
+                  {selectedProduct.productName}
+                </p>
+
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close"
+                disabled={adjusting}
+                onClick={() => setSelectedId(null)}
+                className="rounded-lg p-2 hover:bg-neutral-100"
+              >
+
+                <X size={20} />
+
+              </button>
+
+            </div>
+
+            <div className="p-6">
+
+              <StockAdjustmentForm
+                key={selectedProduct.productId}
+                product={selectedProduct}
+                submitting={adjusting}
+                onSubmit={adjustStock}
+                onCancel={() => setSelectedId(null)}
+              />
+
+            </div>
+
+          </div>
+
+        </div>
+      )}
 
     </div>
   );

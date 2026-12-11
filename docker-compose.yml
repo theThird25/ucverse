@@ -17,6 +17,7 @@ services:
       FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:?Firebase project ID is required}
       FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase-service-account.json
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      PAYMENT_SIMULATION_ENABLED: "true"
 
     volumes:
       - type: bind

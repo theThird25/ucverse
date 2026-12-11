@@ -1,13 +1,14 @@
+
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signOut,
-  sendPasswordResetEmail,
   sendEmailVerification,
+  sendPasswordResetEmail,
+  updateProfile,
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
-  updateProfile,
+  signOut,
   type User,
 } from "firebase/auth";
 
@@ -20,7 +21,11 @@ import type {
 } from "@/types/auth.types";
 
 export const authService = {
-  async login(credentials: LoginCredentials) {
+
+  async login(
+    credentials: LoginCredentials
+  ): Promise<User> {
+
     await setPersistence(
       auth,
       credentials.rememberMe
@@ -28,35 +33,45 @@ export const authService = {
         : browserSessionPersistence
     );
 
-    const result = await signInWithEmailAndPassword(
-      auth,
-      credentials.email,
-      credentials.password
-    );
+    const result =
+      await signInWithEmailAndPassword(
+        auth,
+        credentials.email,
+        credentials.password
+      );
 
     return result.user;
   },
 
-  async register(credentials: RegisterCredentials) {
-    const result = await createUserWithEmailAndPassword(
-      auth,
-      credentials.email,
-      credentials.password
-    );
+  async register(
+    credentials: RegisterCredentials
+  ): Promise<User> {
+
+    const result =
+      await createUserWithEmailAndPassword(
+        auth,
+        credentials.email,
+        credentials.password
+      );
 
     return result.user;
   },
 
   async updateDisplayName(
     user: User,
-    credentials: RegisterCredentials
-  ) {
+    information: {
+      firstName: string;
+      middleName?: string;
+      lastName: string;
+    }
+  ): Promise<void> {
+
     const displayName = [
-      credentials.firstName,
-      credentials.middleName,
-      credentials.lastName,
+      information.firstName,
+      information.middleName,
+      information.lastName,
     ]
-      .filter((name) => name?.trim())
+      .filter(Boolean)
       .join(" ");
 
     await updateProfile(user, {
@@ -64,29 +79,43 @@ export const authService = {
     });
   },
 
-  async logout() {
-    await signOut(auth);
-  },
+  async verifyEmail(
+    user: User | null = auth.currentUser
+  ): Promise<void> {
 
-  async resetPassword(email: string) {
-    await sendPasswordResetEmail(auth, email);
-  },
+    if (!user) {
+      throw new Error(
+        "No authenticated user found."
+      );
+    }
 
-  async verifyEmail(user: User) {
     await sendEmailVerification(user);
   },
 
-  async getRole(user: User): Promise<UserRole> {
-    const result = await user.getIdTokenResult();
+  async resetPassword(
+    email: string
+  ): Promise<void> {
 
-    return result.claims.admin === true
+    await sendPasswordResetEmail(
+      auth,
+      email
+    );
+  },
+
+  async getRole(
+    user: User
+  ): Promise<UserRole> {
+
+    const tokenResult =
+      await user.getIdTokenResult();
+
+    return tokenResult.claims.admin === true
       ? "ADMIN"
       : "CUSTOMER";
   },
 
-  async getToken() {
-    return auth.currentUser
-      ? auth.currentUser.getIdToken()
-      : null;
+  async logout(): Promise<void> {
+
+    await signOut(auth);
   },
 };

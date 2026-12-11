@@ -5,6 +5,12 @@ import type {
   UserLocation,
 } from "@/types/auth.types";
 
+import type {
+  CustomerProfile,
+} from "@/types/customer.types";
+
+
+
 export interface CreateCustomerProfileRequest {
   firstName: string;
   middleName?: string;
@@ -23,6 +29,13 @@ export interface CreateCustomerProfileRequest {
 }
 
 export const customerService = {
+
+  async getProfile(): Promise<CustomerProfile> {
+  return apiRequest<CustomerProfile>(
+    "/customers/me"
+  );
+},
+
   async createProfile(
     data: CreateCustomerProfileRequest
   ) {
@@ -32,3 +45,4 @@ export const customerService = {
     });
   },
 };
+

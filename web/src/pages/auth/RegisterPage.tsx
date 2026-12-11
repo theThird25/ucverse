@@ -186,6 +186,12 @@ export default function RegisterPage() {
         setCreatedUser(firebaseUser);
       }
 
+      if (!firebaseUser) {
+        throw new Error(
+          "Registration failed. No authenticated user found."
+        );
+      }
+
       if (auth.currentUser?.uid !== firebaseUser.uid) {
         throw new Error("Registration session changed.");
       }
