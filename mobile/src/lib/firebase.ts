@@ -6,15 +6,15 @@ import {
 
 import {
     getAuth,
-    getReactNativePersistence,
     initializeAuth,
 } from "firebase/auth";
 
+// @ts-expect-error Firebase React Native persistence export
+import { getReactNativePersistence } from "firebase/auth";
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import {
-    FIREBASE_CONFIG,
-} from "@/lib/config";
+import { FIREBASE_CONFIG } from "@/lib/config";
 
 const app =
   getApps().length > 0
@@ -24,10 +24,9 @@ const app =
 function createAuth() {
   try {
     return initializeAuth(app, {
-      persistence:
-        getReactNativePersistence(
-          AsyncStorage
-        ),
+      persistence: getReactNativePersistence(
+        AsyncStorage
+      ),
     });
   } catch (error) {
     const firebaseError = error as {

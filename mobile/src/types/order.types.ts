@@ -1,0 +1,64 @@
+import type {
+    FulfillmentMethod,
+    PaymentMethod,
+} from "@/types/checkout.types";
+
+export type ServerOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "PREPARING"
+  | "READY_FOR_PICKUP"
+  | "SHIPPED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "PROCESSING"
+  | "OUT_FOR_DELIVERY";
+
+export type ServerPaymentStatus =
+  | "UNPAID"
+  | "PAID"
+  | "FAILED"
+  | "REFUNDED";
+
+export interface ServerOrderItem {
+  productId: string;
+  productName: string;
+  image: string;
+  size: string;
+  quantity: number;
+  unitPriceCentavos: number;
+  unitPrice: number;
+  lineTotalCentavos: number;
+  lineTotal: number;
+}
+
+export interface ServerOrderHistory {
+  status: ServerOrderStatus;
+  date: string;
+  note: string;
+}
+
+export interface ServerOrder {
+  id: string;
+  reference: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  contactNumber: string;
+  items: ServerOrderItem[];
+  subtotalCentavos: number;
+  subtotal: number;
+  deliveryFeeCentavos: number;
+  deliveryFee: number;
+  totalCentavos: number;
+  total: number;
+  status: ServerOrderStatus;
+  paymentStatus: ServerPaymentStatus;
+  paymentMethod: PaymentMethod;
+  fulfillmentMethod: FulfillmentMethod;
+  deliveryAddress: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+  history: ServerOrderHistory[];
+}
