@@ -30,8 +30,7 @@ public class FirebaseConfig {
         if (!Files.isReadable(path)) {
             throw new IllegalStateException(
                     "Firebase service account file not found at "
-                    + path.toAbsolutePath()
-            );
+                            + path.toAbsolutePath());
         }
 
         try (InputStream in = Files.newInputStream(path)) {

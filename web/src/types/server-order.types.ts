@@ -1,11 +1,13 @@
-
 export type ServerOrderStatus =
   | "PENDING"
-  | "PROCESSING"
+  | "CONFIRMED"
+  | "PREPARING"
   | "READY_FOR_PICKUP"
-  | "OUT_FOR_DELIVERY"
+  | "SHIPPED"
   | "COMPLETED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "PROCESSING"
+  | "OUT_FOR_DELIVERY";
 
 export type ServerPaymentStatus =
   | "UNPAID"
@@ -22,102 +24,70 @@ export type ServerFulfillmentMethod =
   | "DELIVERY";
 
 export interface CreateOrderRequest {
-
   checkoutId: string;
-
   fulfillmentMethod: ServerFulfillmentMethod;
-
   paymentMethod: ServerPaymentMethod;
-
   fullName: string;
-
   contactNumber: string;
-
   deliveryAddress?: string;
-
   notes?: string;
 }
 
 export interface ServerOrderItem {
-
   productId: string;
-
   productName: string;
-
   image: string;
-
   size: string;
-
   quantity: number;
-
   unitPriceCentavos: number;
-
   unitPrice: number;
-
   lineTotalCentavos: number;
-
   lineTotal: number;
 }
 
 export interface ServerOrderHistory {
-
   status: ServerOrderStatus;
-
   date: string;
-
   note: string;
 }
 
 export interface ServerOrder {
-
   id: string;
-
   reference: string;
 
   customerId: string;
-
   customerName: string;
-
   customerEmail: string;
-
   contactNumber: string;
 
   items: ServerOrderItem[];
 
   subtotalCentavos: number;
-
   subtotal: number;
 
   deliveryFeeCentavos: number;
-
   deliveryFee: number;
 
   totalCentavos: number;
-
   total: number;
 
   status: ServerOrderStatus;
 
   paymentStatus: ServerPaymentStatus;
-
   paymentMethod: ServerPaymentMethod;
 
   fulfillmentMethod: ServerFulfillmentMethod;
 
   deliveryAddress: string;
-
   notes: string;
 
   createdAt: string;
-
   updatedAt: string;
 
   history: ServerOrderHistory[];
 }
 
 export interface OrderStatusRequest {
-
   status: ServerOrderStatus;
-
   note?: string;
 }

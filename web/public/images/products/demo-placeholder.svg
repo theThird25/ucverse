@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+
+  <rect width="600" height="600" rx="24" fill="#f1f5f9"></rect>
+
+  <path d="M220 180 L270 150 L330 150
+           L380 180 L440 230 L390 300
+           L360 280 L360 430 L240 430
+           L240 280 L210 300 L160 230 Z" fill="#142b52"></path>
+
+  <text x="300" y="275" fill="#ffffff" font-family="Arial, sans-serif" font-size="42" font-weight="bold" text-anchor="middle">UC</text>
+
+  <text x="300" y="500" fill="#142b52" font-family="Arial, sans-serif" font-size="24" font-weight="bold" text-anchor="middle">UCverse Merchandise</text>
+
+  <text x="300" y="535" fill="#64748b" font-family="Arial, sans-serif" font-size="16" text-anchor="middle">Product image coming soon</text>
+
+</svg>

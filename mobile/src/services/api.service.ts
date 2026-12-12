@@ -1,0 +1,157 @@
+import {
+    auth,
+} from "@/lib/firebase";
+
+import {
+    API_URL,
+} from "@/lib/config";
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(
+    message: string,
+    status: number
+  ) {
+    super(message);
+
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+interface ApiOptions extends RequestInit {
+  authenticated?: boolean;
+}
+
+async function request<T>(
+  endpoint: string,
+  options: ApiOptions = {}
+): Promise<T> {
+  const {
+    authenticated = true,
+    ...requestOptions
+  } = options;
+
+  const headers = new Headers(
+    requestOptions.headers
+  );
+
+  headers.set(
+    "Accept",
+    "application/json"
+  );
+
+  if (requestOptions.body) {
+    headers.set(
+      "Content-Type",
+      "application/json"
+    );
+  }
+
+  if (authenticated) {
+    const user = auth.currentUser;
+
+    if (!user) {
+      throw new ApiError(
+        "Please sign in first.",
+        401
+      );
+    }
+
+    const token = await user.getIdToken();
+
+    headers.set(
+      "Authorization",
+      `Bearer ${token}`
+    );
+  }
+
+  const path = endpoint.startsWith("/")
+    ? endpoint
+    : `/${endpoint}`;
+
+  let response: Response;
+
+  try {
+    response = await fetch(
+      `${API_URL}${path}`,
+      {
+        ...requestOptions,
+        headers,
+      }
+    );
+  } catch (error) {
+    if (
+      requestOptions.signal?.aborted
+    ) {
+      throw error;
+    }
+
+    throw new ApiError(
+      "Unable to connect to the UCverse server. Check your internet connection and backend.",
+      0
+    );
+  }
+
+  if (!response.ok) {
+    let message =
+      `API request failed (${response.status}).`;
+
+    try {
+      const data = await response.json();
+
+      if (
+        typeof data.message === "string" &&
+        data.message.trim()
+      ) {
+        message = data.message;
+      } else if (
+        typeof data.detail === "string" &&
+        data.detail.trim()
+      ) {
+        message = data.detail;
+      }
+    } catch {
+      // Keep the default error message.
+    }
+
+    throw new ApiError(
+      message,
+      response.status
+    );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+
+  if (!text.trim()) {
+    return undefined as T;
+  }
+
+  return JSON.parse(text) as T;
+}
+
+export function apiRequest<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  return request<T>(endpoint, {
+    ...options,
+    authenticated: true,
+  });
+}
+
+export function publicApiRequest<T>(
+  endpoint: string,
+  signal?: AbortSignal
+): Promise<T> {
+  return request<T>(endpoint, {
+    method: "GET",
+    authenticated: false,
+    signal,
+  });
+}

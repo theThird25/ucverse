@@ -1,125 +1,696 @@
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-import { useMemo, useState } from "react";
-
-import { useVerification } from "@/hooks/useVerification";
+import { Link } from "react-router-dom";
 
 import {
-  getCustomerVerificationStatus,
-} from "@/data/verification";
-
-import {
-  Users,
-  GraduationCap,
-  UserRound,
   BadgeCheck,
-  Search,
-  Eye,
-  ShoppingBag,
-  Mail,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Eye,
+  GraduationCap,
+  LoaderCircle,
+  Mail,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Search,
+  ShoppingBag,
+  UserRound,
+  Users,
   Wallet,
-  ArrowLeft,
 } from "lucide-react";
 
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 
 import AdminPageHeading from "@/components/admin/AdminPageHeading";
 
-import OrderStatus from "@/components/admin/orders/OrderStatus";
-
-import OrderDetails from "@/components/admin/orders/OrderDetails";
-
 import {
-  customers as initialCustomers,
-  formatOrderDate,
-} from "@/data/orders";
+  adminCustomerService,
+  formatCustomerCurrency,
+  formatCustomerDate,
+  getCustomerName,
+} from "@/services/admin-customer.service";
 
-import { formatPrice } from "@/data/product";
+import { orderService } from "@/services/order.service";
 
-import { useOrders } from "@/hooks/useOrders";
+import { formatOrderStatus } from "@/lib/order-lifecycle";
 
-import type { Customer } from "@/types/order.types";
+import type {
+  AdminCustomer,
+} from "@/types/admin-customer.types";
+
+import type {
+  ServerOrder,
+} from "@/types/server-order.types";
+
+const PAGE_SIZE = 10;
 
 function VerificationBadge({
   status,
 }: {
-  status: Customer["verificationStatus"];
+  status: string;
 }) {
-  const styles = {
+
+  const styles: Record<string, string> = {
+
     VERIFIED:
-      "border-green-200 bg-green-50 text-green-700",
+      "bg-green-100 text-green-700",
 
     PENDING:
-      "border-amber-200 bg-amber-50 text-amber-700",
-
-    UNVERIFIED:
-      "border-neutral-200 bg-neutral-100 text-neutral-600",
+      "bg-amber-100 text-amber-700",
 
     REJECTED:
-      "border-red-200 bg-red-50 text-red-700",
+      "bg-red-100 text-red-700",
+
+    NOT_REQUESTED:
+      "bg-secondary text-muted-foreground",
+
+    UNVERIFIED:
+      "bg-secondary text-muted-foreground",
+
+  };
+
+  const labels: Record<string, string> = {
+
+    VERIFIED: "Verified",
+
+    PENDING: "Pending",
+
+    REJECTED: "Rejected",
+
+    NOT_REQUESTED: "Not requested",
+
+    UNVERIFIED: "Unverified",
+
   };
 
   return (
+
     <span
-      className={`inline-flex whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-medium capitalize ${styles[status]}`}
+      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${
+        styles[status] || "bg-secondary"
+      }`}
     >
-      {status.toLowerCase()}
+
+      {labels[status] || status}
+
     </span>
+
   );
+
 }
 
 function CustomerAvatar({
-  name,
+  customer,
   large = false,
 }: {
-  name: string;
+  customer: AdminCustomer;
   large?: boolean;
 }) {
-  const initials = name
+
+  const initials = getCustomerName(customer)
     .split(" ")
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
+    .map((part) =>
+      part.charAt(0).toUpperCase()
+    )
     .join("");
 
   return (
+
     <div
-      className={`flex shrink-0 items-center justify-center rounded-full bg-secondary font-semibold ${
+      className={`flex shrink-0 items-center justify-center rounded-full bg-secondary font-bold ${
         large
           ? "size-16 text-xl"
-          : "size-11 text-sm"
+          : "size-10 text-sm"
       }`}
     >
-      {initials}
+
+      {initials || "UC"}
+
     </div>
+
   );
+
+}
+
+function CustomerDetails({
+  customer,
+  orders,
+}: {
+  customer: AdminCustomer;
+  orders: ServerOrder[];
+}) {
+
+  const customerOrders = orders
+
+    .filter(
+      (order) =>
+        order.customerId === customer.id
+    )
+
+    .sort(
+      (a, b) =>
+        (Date.parse(b.createdAt) || 0) -
+        (Date.parse(a.createdAt) || 0)
+    );
+
+  const completedOrders =
+    customerOrders.filter(
+      (order) =>
+        order.status === "COMPLETED"
+    );
+
+  const totalSpent =
+    completedOrders.reduce(
+      (total, order) =>
+        total + order.totalCentavos,
+      0
+    );
+
+  const location = customer.location;
+
+  const address = [
+
+    location?.streetAddress,
+
+    location?.barangayName,
+
+    location?.cityName,
+
+    location?.provinceName,
+
+    location?.regionName,
+
+    location?.zipCode,
+
+    location?.country,
+
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+
+    <div className="space-y-6 p-5 sm:p-6">
+
+      {/* Customer profile */}
+
+      <section className="rounded-xl border bg-background p-5">
+
+        <div className="flex items-center gap-4">
+
+          <CustomerAvatar
+            customer={customer}
+            large
+          />
+
+          <div className="min-w-0">
+
+            <h2 className="break-words text-xl font-bold">
+
+              {getCustomerName(customer)}
+
+            </h2>
+
+            <p className="mt-1 break-all text-xs text-muted-foreground">
+
+              {customer.email || "No email"}
+
+            </p>
+
+            <div className="mt-3">
+
+              <VerificationBadge
+                status={
+                  customer.verificationStatus
+                }
+              />
+
+            </div>
+
+          </div>
+
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-4 border-t pt-5">
+
+          <div>
+
+            <p className="text-xs text-muted-foreground">
+
+              Account type
+
+            </p>
+
+            <p className="mt-1 text-sm font-semibold">
+
+              {customer.customerType ===
+                "UC_STUDENT"
+                ? "UC student"
+                : "Non-UC customer"}
+
+            </p>
+
+          </div>
+
+          <div>
+
+            <p className="text-xs text-muted-foreground">
+
+              Email verification
+
+            </p>
+
+            <p className="mt-1 text-sm font-semibold">
+
+              {customer.emailVerified === true
+
+                ? "Verified"
+
+                : customer.emailVerified === false
+
+                  ? "Not verified"
+
+                  : "Not available"}
+
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      {/* Purchase statistics */}
+
+      <section className="grid grid-cols-2 gap-3">
+
+        <div className="rounded-xl border bg-background p-4">
+
+          <ShoppingBag className="size-5 text-muted-foreground" />
+
+          <p className="mt-3 text-2xl font-bold">
+
+            {customerOrders.length}
+
+          </p>
+
+          <p className="mt-1 text-xs text-muted-foreground">
+
+            Total orders
+
+          </p>
+
+        </div>
+
+        <div className="rounded-xl border bg-background p-4">
+
+          <BadgeCheck className="size-5 text-muted-foreground" />
+
+          <p className="mt-3 text-2xl font-bold">
+
+            {completedOrders.length}
+
+          </p>
+
+          <p className="mt-1 text-xs text-muted-foreground">
+
+            Completed orders
+
+          </p>
+
+        </div>
+
+        <div className="col-span-2 rounded-xl border bg-background p-4">
+
+          <Wallet className="size-5 text-muted-foreground" />
+
+          <p className="mt-3 text-2xl font-bold">
+
+            {formatCustomerCurrency(totalSpent)}
+
+          </p>
+
+          <p className="mt-1 text-xs text-muted-foreground">
+
+            Total spent on completed orders
+
+          </p>
+
+        </div>
+
+      </section>
+
+      {/* Contact information */}
+
+      <section className="rounded-xl border bg-background p-5">
+
+        <h3 className="mb-5 font-bold">
+
+          Customer information
+
+        </h3>
+
+        <div className="space-y-5">
+
+          <div className="flex items-start gap-3">
+
+            <UserRound className="mt-1 size-4 shrink-0 text-muted-foreground" />
+
+            <div>
+
+              <p className="text-xs text-muted-foreground">
+
+                Username
+
+              </p>
+
+              <p className="mt-1 break-all text-sm font-medium">
+
+                {customer.username ||
+                  "Not available"}
+
+              </p>
+
+            </div>
+
+          </div>
+
+          <div className="flex items-start gap-3">
+
+            <Mail className="mt-1 size-4 shrink-0 text-muted-foreground" />
+
+            <div>
+
+              <p className="text-xs text-muted-foreground">
+
+                Email address
+
+              </p>
+
+              <p className="mt-1 break-all text-sm font-medium">
+
+                {customer.email ||
+                  "Not available"}
+
+              </p>
+
+            </div>
+
+          </div>
+
+          <div className="flex items-start gap-3">
+
+            <Phone className="mt-1 size-4 shrink-0 text-muted-foreground" />
+
+            <div>
+
+              <p className="text-xs text-muted-foreground">
+
+                Contact number
+
+              </p>
+
+              <p className="mt-1 text-sm font-medium">
+
+                {customer.contactNumber ||
+                  "Not available"}
+
+              </p>
+
+            </div>
+
+          </div>
+
+          <div className="flex items-start gap-3">
+
+            <MapPin className="mt-1 size-4 shrink-0 text-muted-foreground" />
+
+            <div>
+
+              <p className="text-xs text-muted-foreground">
+
+                Registered address
+
+              </p>
+
+              <p className="mt-1 text-sm font-medium leading-relaxed">
+
+                {address || "Not available"}
+
+              </p>
+
+            </div>
+
+          </div>
+
+          <div className="flex items-start gap-3">
+
+            <CalendarDays className="mt-1 size-4 shrink-0 text-muted-foreground" />
+
+            <div>
+
+              <p className="text-xs text-muted-foreground">
+
+                Member since
+
+              </p>
+
+              <p className="mt-1 text-sm font-medium">
+
+                {formatCustomerDate(
+                  customer.createdAt
+                )}
+
+              </p>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      {/* Verification */}
+
+      <section className="rounded-xl border bg-background p-5">
+
+        <h3 className="font-bold">
+
+          Student verification
+
+        </h3>
+
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+
+          Only verified UC students are eligible
+          for merchandise delivery. Verification
+          requests must be reviewed through the
+          administrator verification page.
+
+        </p>
+
+        <Link
+          to="/admin/verification"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-3 text-xs font-semibold hover:bg-secondary"
+        >
+
+          <GraduationCap className="size-4" />
+
+          Manage student verification
+
+        </Link>
+
+      </section>
+
+      {/* Purchase history */}
+
+      <section className="overflow-hidden rounded-xl border bg-background">
+
+        <div className="border-b p-5">
+
+          <h3 className="font-bold">
+
+            Purchase history
+
+          </h3>
+
+          <p className="mt-1 text-xs text-muted-foreground">
+
+            {customerOrders.length} recorded orders
+
+          </p>
+
+        </div>
+
+        {customerOrders.length === 0 ? (
+
+          <div className="p-10 text-center">
+
+            <ShoppingBag className="mx-auto mb-3 size-9 text-muted-foreground" />
+
+            <p className="text-sm font-semibold">
+
+              No purchases yet
+
+            </p>
+
+          </div>
+
+        ) : (
+
+          <div className="divide-y">
+
+            {customerOrders.map((order) => (
+
+              <div
+                key={order.id}
+                className="space-y-4 p-5"
+              >
+
+                <div className="flex flex-wrap items-start justify-between gap-3">
+
+                  <div>
+
+                    <p className="break-all text-sm font-bold">
+
+                      {order.reference}
+
+                    </p>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+
+                      {formatCustomerDate(
+                        order.createdAt
+                      )}
+
+                    </p>
+
+                  </div>
+
+                  <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">
+
+                    {formatOrderStatus(
+                      order.status
+                    )}
+
+                  </span>
+
+                </div>
+
+                {order.items.map((item, index) => (
+
+                  <div
+                    key={`${item.productId}-${item.size}-${index}`}
+                    className="flex items-center gap-3"
+                  >
+
+                    {item.image && (
+
+                      <img
+                        src={item.image}
+                        alt={item.productName}
+                        className="size-14 rounded-lg bg-secondary object-contain"
+                      />
+
+                    )}
+
+                    <div className="min-w-0 flex-1">
+
+                      <p className="text-sm font-medium">
+
+                        {item.productName}
+
+                      </p>
+
+                      <p className="mt-1 text-xs text-muted-foreground">
+
+                        {item.size} · Qty {item.quantity}
+
+                      </p>
+
+                    </div>
+
+                    <p className="shrink-0 text-xs font-semibold">
+
+                      {formatCustomerCurrency(
+                        item.lineTotalCentavos
+                      )}
+
+                    </p>
+
+                  </div>
+
+                ))}
+
+                <div className="flex items-center justify-between gap-3 border-t pt-3">
+
+                  <span className="text-xs text-muted-foreground">
+
+                    {order.paymentStatus}
+
+                  </span>
+
+                  <span className="text-sm font-bold">
+
+                    {formatCustomerCurrency(
+                      order.totalCentavos
+                    )}
+
+                  </span>
+
+                </div>
+
+              </div>
+
+            ))}
+
+          </div>
+
+        )}
+
+      </section>
+
+    </div>
+
+  );
+
 }
 
 export default function AdminCustomersPage() {
-  const orders = useOrders();
-  const verificationRequests = useVerification();
 
-  const customers = useMemo(
-    () =>
-      initialCustomers.map((customer) => ({
-        ...customer,
-        verificationStatus:
-          verificationRequests.find(
-            (request) =>
-              request.customerId === customer.id
-          )?.status ||
-          getCustomerVerificationStatus(customer.id),
-      })),
-    [verificationRequests]
-  );
+  const [customers, setCustomers] =
+    useState<AdminCustomer[]>([]);
 
-  const [search, setSearch] = useState("");
-  const [type, setType] = useState("all");
+  const [orders, setOrders] =
+    useState<ServerOrder[]>([]);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [error, setError] =
+    useState("");
+
+  const [search, setSearch] =
+    useState("");
+
+  const [type, setType] =
+    useState("all");
 
   const [verification, setVerification] =
     useState("all");
@@ -127,59 +698,144 @@ export default function AdminCustomersPage() {
   const [selectedId, setSelectedId] =
     useState<string | null>(null);
 
-  const [selectedOrderId, setSelectedOrderId] =
-    useState<string | null>(null);
+  const [revision, setRevision] =
+    useState(0);
+
+  const [page, setPage] =
+    useState(1);
+
+  useEffect(() => {
+
+    let active = true;
+
+    const controller =
+      new AbortController();
+
+    setLoading(true);
+
+    setError("");
+
+    Promise.all([
+
+      adminCustomerService.getCustomers(
+        controller.signal
+      ),
+
+      orderService.getAdminOrders(),
+
+    ])
+
+      .then(([customerData, orderData]) => {
+
+        if (!active) return;
+
+        setCustomers(customerData);
+
+        setOrders(orderData);
+
+      })
+
+      .catch((err) => {
+
+        if (!active) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load customer records."
+        );
+
+      })
+
+      .finally(() => {
+
+        if (active) {
+
+          setLoading(false);
+
+        }
+
+      });
+
+    return () => {
+
+      active = false;
+
+      controller.abort();
+
+    };
+
+  }, [revision]);
 
   const selectedCustomer = customers.find(
-    (customer) => customer.id === selectedId
-  );
-
-  const selectedOrder = orders.find(
-    (order) =>
-      order.id === selectedOrderId &&
-      order.customerId === selectedId
+    (customer) =>
+      customer.id === selectedId
   );
 
   const statistics = [
+
     {
-      label: "Total customers",
+      label: "Loaded customers",
       value: customers.length,
       icon: Users,
     },
+
     {
       label: "UC students",
       value: customers.filter(
         (customer) =>
-          customer.customerType === "UC_STUDENT"
+          customer.customerType ===
+          "UC_STUDENT"
       ).length,
       icon: GraduationCap,
     },
+
     {
       label: "Non-UC customers",
       value: customers.filter(
         (customer) =>
-          customer.customerType === "NON_UC"
+          customer.customerType ===
+          "NON_UC"
       ).length,
       icon: UserRound,
     },
+
     {
       label: "Verified students",
       value: customers.filter(
         (customer) =>
-          customer.customerType === "UC_STUDENT" &&
-          customer.verificationStatus === "VERIFIED"
+          customer.customerType ===
+            "UC_STUDENT" &&
+          customer.verificationStatus ===
+            "VERIFIED"
       ).length,
       icon: BadgeCheck,
     },
+
   ];
 
   const filteredCustomers = useMemo(() => {
-    const query = search.trim().toLowerCase();
+
+    const query =
+      search.trim().toLowerCase();
 
     return customers.filter((customer) => {
+
+      const searchable = [
+
+        getCustomerName(customer),
+
+        customer.email,
+
+        customer.username,
+
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
       const matchesSearch =
-        customer.name.toLowerCase().includes(query) ||
-        customer.email.toLowerCase().includes(query);
+        searchable.includes(query);
 
       const matchesType =
         type === "all" ||
@@ -187,574 +843,675 @@ export default function AdminCustomersPage() {
 
       const matchesVerification =
         verification === "all" ||
-        customer.verificationStatus === verification;
+
+        customer.verificationStatus ===
+          verification ||
+
+        (
+          verification === "NOT_REQUESTED" &&
+          customer.verificationStatus ===
+            "UNVERIFIED"
+        );
 
       return (
+
         matchesSearch &&
+
         matchesType &&
+
         matchesVerification
+
       );
+
     });
-}, [customers, search, type, verification]);
 
-  const customerOrders = orders.filter(
-    (order) => order.customerId === selectedId
+  }, [
+    customers,
+    search,
+    type,
+    verification,
+  ]);
+
+  const purchaseStatistics = useMemo(() => {
+
+    const result = new Map<
+      string,
+      {
+        count: number;
+        spent: number;
+      }
+    >();
+
+    for (const order of orders) {
+
+      const current = result.get(
+        order.customerId
+      ) || {
+        count: 0,
+        spent: 0,
+      };
+
+      current.count++;
+
+      if (order.status === "COMPLETED") {
+
+        current.spent +=
+          order.totalCentavos;
+
+      }
+
+      result.set(
+        order.customerId,
+        current
+      );
+
+    }
+
+    return result;
+
+  }, [orders]);
+
+  const totalPages = Math.max(
+
+    1,
+
+    Math.ceil(
+      filteredCustomers.length / PAGE_SIZE
+    )
+
   );
 
-  const completedOrders = customerOrders.filter(
-    (order) => order.status === "COMPLETED"
-  );
+  const currentPage =
+    Math.min(page, totalPages);
 
-  const totalSpent = completedOrders.reduce(
-    (total, order) => total + order.total,
-    0
-  );
+  const visibleCustomers =
+    filteredCustomers.slice(
+
+      (currentPage - 1) * PAGE_SIZE,
+
+      currentPage * PAGE_SIZE
+
+    );
+
+  function refresh() {
+
+    setRevision(
+      (previous) => previous + 1
+    );
+
+  }
 
   function clearFilters() {
+
     setSearch("");
+
     setType("all");
+
     setVerification("all");
+
+    setPage(1);
+
   }
 
   return (
+
     <div className="space-y-6">
 
       <AdminPageHeading
         title="Customers"
-        description="View customer profiles, account information and purchase history."
-      />
-
-      <div className="rounded-lg border bg-background p-4 text-xs text-muted-foreground">
-        Frontend demonstration — these are sample
-        customer accounts, not real registered users.
-      </div>
-
-      {/* Statistics */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-
-        {statistics.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div
-              key={item.label}
-              className="rounded-xl border bg-background p-5"
-            >
-
-              <div className="flex items-center justify-between gap-2">
-
-                <p className="text-xs font-medium text-muted-foreground">
-                  {item.label}
-                </p>
-
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                  <Icon className="size-4" />
-                </div>
-
-              </div>
-
-              <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums">
-                {item.value}
-              </p>
-
-            </div>
-          );
-        })}
-
-      </div>
-
-      {/* Customer directory */}
-      <section className="rounded-xl border bg-background">
-
-        <div className="flex flex-wrap gap-3 border-b p-5">
-
-          <div className="relative min-w-48 flex-1">
-
-            <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
-
-            <input
-              aria-label="Search customers"
-              value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
-              placeholder="Search name or email..."
-              className="h-11 w-full rounded-lg border bg-background pl-10 pr-3 text-sm"
-            />
-
-          </div>
-
-          <select
-            aria-label="Customer type"
-            value={type}
-            onChange={(event) =>
-              setType(event.target.value)
-            }
-            className="h-11 rounded-lg border bg-background px-3 text-sm"
-          >
-            <option value="all">All customer types</option>
-            <option value="UC_STUDENT">UC student</option>
-            <option value="NON_UC">Non-UC customer</option>
-          </select>
-
-          <select
-            aria-label="Verification status"
-            value={verification}
-            onChange={(event) =>
-              setVerification(event.target.value)
-            }
-            className="h-11 rounded-lg border bg-background px-3 text-sm"
-          >
-            <option value="all">All verification</option>
-            <option value="VERIFIED">Verified</option>
-            <option value="PENDING">Pending</option>
-            <option value="UNVERIFIED">Unverified</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
+        description="Manage customer information, student verification status and merchandise purchase history."
+        action={
 
           <button
             type="button"
-            onClick={clearFilters}
-            className="px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+            disabled={loading}
+            onClick={refresh}
+            className="flex items-center gap-2 rounded-lg border bg-background px-4 py-3 text-xs font-semibold disabled:opacity-50"
           >
-            Clear filters
+
+            <RefreshCw
+              className={`size-4 ${
+                loading
+                  ? "animate-spin"
+                  : ""
+              }`}
+            />
+
+            Refresh customers
+
+          </button>
+
+        }
+      />
+
+      {error && (
+
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+
+          <CircleAlert className="size-5 shrink-0" />
+
+          <div className="flex-1">
+
+            <p className="font-semibold">
+
+              Unable to load customers
+
+            </p>
+
+            <p className="mt-1">
+
+              {error}
+
+            </p>
+
+          </div>
+
+          <button
+            type="button"
+            onClick={refresh}
+            className="text-xs font-semibold underline"
+          >
+
+            Retry
+
           </button>
 
         </div>
 
-        {filteredCustomers.length > 0 ? (
-          <div className="overflow-x-auto">
+      )}
 
-            <table className="w-full min-w-[1000px] text-left text-sm">
+      {loading && customers.length === 0 ? (
 
-              <thead className="border-b bg-secondary/40">
+        <div className="flex min-h-72 flex-col items-center justify-center rounded-xl border bg-background">
 
-                <tr>
+          <LoaderCircle className="size-9 animate-spin" />
 
-                  {[
-                    "Customer",
-                    "Account type",
-                    "Verification",
-                    "Orders",
-                    "Total spent",
-                    "Joined",
-                    "Action",
-                  ].map((heading) => (
-                    <th
-                      key={heading}
-                      scope="col"
-                      className="px-5 py-4 text-xs font-medium text-muted-foreground"
-                    >
-                      {heading}
-                    </th>
-                  ))}
+          <p className="mt-4 text-sm text-muted-foreground">
 
-                </tr>
+            Loading customer records...
 
-              </thead>
+          </p>
 
-              <tbody className="divide-y">
-
-                {filteredCustomers.map((customer) => {
-                  const purchases = orders.filter(
-                    (order) =>
-                      order.customerId === customer.id
-                  );
-
-                  const spent = purchases
-                    .filter(
-                      (order) =>
-                        order.status === "COMPLETED"
-                    )
-                    .reduce(
-                      (total, order) =>
-                        total + order.total,
-                      0
-                    );
-
-                  return (
-                    <tr
-                      key={customer.id}
-                      className="hover:bg-secondary/20"
-                    >
-
-                      <td className="px-5 py-4">
-
-                        <div className="flex items-center gap-3">
-
-                          <CustomerAvatar
-                            name={customer.name}
-                          />
-
-                          <div>
-
-                            <p className="whitespace-nowrap font-semibold">
-                              {customer.name}
-                            </p>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {customer.email}
-                            </p>
-
-                          </div>
-
-                        </div>
-
-                      </td>
-
-                      <td className="whitespace-nowrap px-5 py-4 text-xs">
-                        {customer.customerType === "UC_STUDENT"
-                          ? "UC student"
-                          : "Non-UC customer"}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <VerificationBadge
-                          status={customer.verificationStatus}
-                        />
-                      </td>
-
-                      <td className="px-5 py-4 font-medium">
-                        {purchases.length}
-                      </td>
-
-                      <td className="whitespace-nowrap px-5 py-4 font-medium">
-                        {formatPrice(spent)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-5 py-4 text-xs text-muted-foreground">
-                        {formatOrderDate(customer.createdAt)}
-                      </td>
-
-                      <td className="px-5 py-4">
-
-                        <button
-                          type="button"
-                          aria-label={`View ${customer.name}`}
-                          onClick={() => {
-                            setSelectedId(customer.id);
-                            setSelectedOrderId(null);
-                          }}
-                          className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium hover:bg-secondary"
-                        >
-                          <Eye className="size-4" />
-                          View profile
-                        </button>
-
-                      </td>
-
-                    </tr>
-                  );
-                })}
-
-              </tbody>
-
-            </table>
-
-          </div>
-        ) : (
-          <div className="flex min-h-72 flex-col items-center justify-center gap-4 p-6 text-center">
-
-            <div className="flex size-16 items-center justify-center rounded-full bg-secondary">
-              <Users className="size-7" />
-            </div>
-
-            <h3 className="font-semibold">
-              No customers found
-            </h3>
-
-            <p className="text-sm text-muted-foreground">
-              Try changing your search or filters.
-            </p>
-
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="rounded-lg border px-4 py-2 text-sm"
-            >
-              Clear filters
-            </button>
-
-          </div>
-        )}
-
-        <div className="border-t p-5 text-xs text-muted-foreground">
-          Showing {filteredCustomers.length} of{" "}
-          {customers.length} customers
         </div>
 
-      </section>
+      ) : error && customers.length === 0 ? null : (
+
+        <>
+
+          {/* Statistics */}
+
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+
+            {statistics.map((item) => {
+
+              const Icon = item.icon;
+
+              return (
+
+                <div
+                  key={item.label}
+                  className="rounded-xl border bg-background p-5"
+                >
+
+                  <div className="flex items-center justify-between gap-2">
+
+                    <p className="text-xs font-medium text-muted-foreground">
+
+                      {item.label}
+
+                    </p>
+
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
+
+                      <Icon className="size-4" />
+
+                    </div>
+
+                  </div>
+
+                  <p className="mt-4 text-3xl font-bold">
+
+                    {item.value}
+
+                  </p>
+
+                </div>
+
+              );
+
+            })}
+
+          </div>
+
+          {customers.length === 100 && (
+
+            <p className="rounded-lg border bg-background p-4 text-xs text-muted-foreground">
+
+              Showing the latest 100 customer
+              profiles. Search and filters apply
+              to these loaded records.
+
+            </p>
+
+          )}
+
+          {/* Customer directory */}
+
+          <section className="overflow-hidden rounded-xl border bg-background">
+
+            <div className="flex flex-wrap gap-3 border-b p-5">
+
+              <div className="relative min-w-48 flex-1">
+
+                <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+
+                <input
+                  aria-label="Search customers"
+                  value={search}
+                  onChange={(event) => {
+
+                    setSearch(
+                      event.target.value
+                    );
+
+                    setPage(1);
+
+                  }}
+                  placeholder="Search name or email..."
+                  className="h-11 w-full rounded-lg border bg-background pl-10 pr-3 text-sm"
+                />
+
+              </div>
+
+              <select
+                aria-label="Customer type"
+                value={type}
+                onChange={(event) => {
+
+                  setType(event.target.value);
+
+                  setPage(1);
+
+                }}
+                className="h-11 rounded-lg border bg-background px-3 text-sm"
+              >
+
+                <option value="all">
+
+                  All customer types
+
+                </option>
+
+                <option value="UC_STUDENT">
+
+                  UC students
+
+                </option>
+
+                <option value="NON_UC">
+
+                  Non-UC customers
+
+                </option>
+
+              </select>
+
+              <select
+                aria-label="Verification status"
+                value={verification}
+                onChange={(event) => {
+
+                  setVerification(
+                    event.target.value
+                  );
+
+                  setPage(1);
+
+                }}
+                className="h-11 rounded-lg border bg-background px-3 text-sm"
+              >
+
+                <option value="all">
+
+                  All verification statuses
+
+                </option>
+
+                <option value="VERIFIED">
+
+                  Verified
+
+                </option>
+
+                <option value="PENDING">
+
+                  Pending
+
+                </option>
+
+                <option value="NOT_REQUESTED">
+
+                  Not requested / Unverified
+
+                </option>
+
+                <option value="REJECTED">
+
+                  Rejected
+
+                </option>
+
+              </select>
+
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+
+                Clear filters
+
+              </button>
+
+            </div>
+
+            {visibleCustomers.length === 0 ? (
+
+              <div className="flex min-h-72 flex-col items-center justify-center p-6 text-center">
+
+                <Users className="mb-4 size-12 text-muted-foreground" />
+
+                <h3 className="font-bold">
+
+                  No customers found
+
+                </h3>
+
+                <p className="mt-2 text-sm text-muted-foreground">
+
+                  {customers.length === 0
+
+                    ? "Registered customer profiles will appear here."
+
+                    : "Try changing your search or filters."}
+
+                </p>
+
+              </div>
+
+            ) : (
+
+              <div className="overflow-x-auto">
+
+                <table className="w-full min-w-[1000px] text-left text-sm">
+
+                  <thead className="border-b bg-secondary/40">
+
+                    <tr>
+
+                      {[
+
+                        "Customer",
+
+                        "Account type",
+
+                        "Verification",
+
+                        "Orders",
+
+                        "Total spent",
+
+                        "Joined",
+
+                        "Action",
+
+                      ].map((heading) => (
+
+                        <th
+                          key={heading}
+                          scope="col"
+                          className="px-5 py-4 text-xs font-semibold text-muted-foreground"
+                        >
+
+                          {heading}
+
+                        </th>
+
+                      ))}
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody className="divide-y">
+
+                    {visibleCustomers.map(
+                      (customer) => {
+
+                        const purchases =
+                          purchaseStatistics.get(
+                            customer.id
+                          );
+
+                        return (
+
+                          <tr
+                            key={customer.id}
+                            className="hover:bg-secondary/20"
+                          >
+
+                            <td className="px-5 py-4">
+
+                              <div className="flex items-center gap-3">
+
+                                <CustomerAvatar
+                                  customer={customer}
+                                />
+
+                                <div>
+
+                                  <p className="whitespace-nowrap font-semibold">
+
+                                    {getCustomerName(
+                                      customer
+                                    )}
+
+                                  </p>
+
+                                  <p className="mt-1 text-xs text-muted-foreground">
+
+                                    {customer.email ||
+                                      "No email"}
+
+                                  </p>
+
+                                </div>
+
+                              </div>
+
+                            </td>
+
+                            <td className="whitespace-nowrap px-5 py-4 text-xs">
+
+                              {customer.customerType ===
+                                "UC_STUDENT"
+
+                                ? "UC student"
+
+                                : "Non-UC customer"}
+
+                            </td>
+
+                            <td className="px-5 py-4">
+
+                              <VerificationBadge
+                                status={
+                                  customer.verificationStatus
+                                }
+                              />
+
+                            </td>
+
+                            <td className="px-5 py-4 font-medium">
+
+                              {purchases?.count ?? 0}
+
+                            </td>
+
+                            <td className="whitespace-nowrap px-5 py-4 font-medium">
+
+                              {formatCustomerCurrency(
+                                purchases?.spent ?? 0
+                              )}
+
+                            </td>
+
+                            <td className="whitespace-nowrap px-5 py-4 text-xs text-muted-foreground">
+
+                              {formatCustomerDate(
+                                customer.createdAt
+                              )}
+
+                            </td>
+
+                            <td className="px-5 py-4">
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedId(
+                                    customer.id
+                                  )
+                                }
+                                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium hover:bg-secondary"
+                              >
+
+                                <Eye className="size-4" />
+
+                                View profile
+
+                              </button>
+
+                            </td>
+
+                          </tr>
+
+                        );
+
+                      }
+                    )}
+
+                  </tbody>
+
+                </table>
+
+              </div>
+
+            )}
+
+            {/* Pagination */}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t p-5">
+
+              <p className="text-xs text-muted-foreground">
+
+                {filteredCustomers.length} customers found
+
+              </p>
+
+              <div className="flex items-center gap-3">
+
+                <button
+                  type="button"
+                  aria-label="Previous page"
+                  disabled={currentPage <= 1}
+                  onClick={() =>
+                    setPage(currentPage - 1)
+                  }
+                  className="rounded-lg border p-2 disabled:opacity-40"
+                >
+
+                  <ChevronLeft className="size-4" />
+
+                </button>
+
+                <span className="text-xs font-medium">
+
+                  Page {currentPage} of {totalPages}
+
+                </span>
+
+                <button
+                  type="button"
+                  aria-label="Next page"
+                  disabled={currentPage >= totalPages}
+                  onClick={() =>
+                    setPage(currentPage + 1)
+                  }
+                  className="rounded-lg border p-2 disabled:opacity-40"
+                >
+
+                  <ChevronRight className="size-4" />
+
+                </button>
+
+              </div>
+
+            </div>
+
+          </section>
+
+        </>
+
+      )}
 
       {/* Customer profile drawer */}
+
       <Sheet
         open={Boolean(selectedCustomer)}
         onOpenChange={(open) => {
+
           if (!open) {
+
             setSelectedId(null);
-            setSelectedOrderId(null);
+
           }
+
         }}
       >
 
         <SheetContent
           side="right"
-          className="w-full overflow-y-auto p-6 sm:max-w-[620px]"
+          className="w-full overflow-y-auto sm:max-w-2xl"
         >
 
-          <SheetHeader className="mb-6">
+          <SheetHeader className="border-b p-6">
 
-            <SheetTitle className="text-xl font-bold">
-              {selectedOrder
-                ? "Order details"
-                : "Customer profile"}
+            <SheetTitle>
+
+              Customer profile
+
             </SheetTitle>
+
+            <SheetDescription>
+
+              Registered account information
+              and merchandise purchase history.
+
+            </SheetDescription>
 
           </SheetHeader>
 
-          {selectedOrder ? (
-            <div className="space-y-5">
+          {selectedCustomer && (
 
-              <button
-                type="button"
-                onClick={() => setSelectedOrderId(null)}
-                className="inline-flex items-center gap-2 text-sm font-medium"
-              >
-                <ArrowLeft className="size-4" />
-                Back to customer profile
-              </button>
+            <CustomerDetails
+              customer={selectedCustomer}
+              orders={orders}
+            />
 
-              <OrderDetails
-                key={selectedOrder.id}
-                order={selectedOrder}
-              />
-
-            </div>
-          ) : selectedCustomer && (
-            <div className="space-y-6">
-
-              {/* Profile heading */}
-              <section className="rounded-xl border p-5">
-
-                <div className="flex items-center gap-4">
-
-                  <CustomerAvatar
-                    name={selectedCustomer.name}
-                    large
-                  />
-
-                  <div className="min-w-0">
-
-                    <h2 className="text-xl font-bold">
-                      {selectedCustomer.name}
-                    </h2>
-
-                    <p className="mt-1 break-all text-xs text-muted-foreground">
-                      {selectedCustomer.email}
-                    </p>
-
-                    <div className="mt-3">
-                      <VerificationBadge
-                        status={selectedCustomer.verificationStatus}
-                      />
-                    </div>
-
-                  </div>
-
-                </div>
-
-              </section>
-
-              {/* Customer statistics */}
-              <div className="grid grid-cols-2 gap-3">
-
-                <div className="rounded-xl border p-4">
-
-                  <ShoppingBag className="mb-3 size-5 text-muted-foreground" />
-
-                  <p className="text-xs text-muted-foreground">
-                    Total orders
-                  </p>
-
-                  <p className="mt-2 text-2xl font-bold">
-                    {customerOrders.length}
-                  </p>
-
-                </div>
-
-                <div className="rounded-xl border p-4">
-
-                  <Wallet className="mb-3 size-5 text-muted-foreground" />
-
-                  <p className="text-xs text-muted-foreground">
-                    Total spent
-                  </p>
-
-                  <p className="mt-2 text-2xl font-bold">
-                    {formatPrice(totalSpent)}
-                  </p>
-
-                </div>
-
-              </div>
-
-              {/* Account information */}
-              <section className="space-y-5 rounded-xl border p-5">
-
-                <h3 className="text-sm font-semibold">
-                  Account information
-                </h3>
-
-                <div className="flex items-start gap-3">
-
-                  <UserRound className="mt-1 size-4 text-muted-foreground" />
-
-                  <div>
-
-                    <p className="text-xs text-muted-foreground">
-                      Customer type
-                    </p>
-
-                    <p className="mt-1 text-sm font-medium">
-                      {selectedCustomer.customerType === "UC_STUDENT"
-                        ? "UC student"
-                        : "Non-UC customer"}
-                    </p>
-
-                  </div>
-
-                </div>
-
-                <div className="flex items-start gap-3">
-
-                  <Mail className="mt-1 size-4 text-muted-foreground" />
-
-                  <div>
-
-                    <p className="text-xs text-muted-foreground">
-                      Email verification
-                    </p>
-
-                    <p className="mt-1 text-sm font-medium">
-                      {selectedCustomer.emailVerified
-                        ? "Verified email"
-                        : "Unverified email"}
-                    </p>
-
-                  </div>
-
-                </div>
-
-                <div className="flex items-start gap-3">
-
-                  <CalendarDays className="mt-1 size-4 text-muted-foreground" />
-
-                  <div>
-
-                    <p className="text-xs text-muted-foreground">
-                      Account created
-                    </p>
-
-                    <p className="mt-1 text-sm font-medium">
-                      {formatOrderDate(
-                        selectedCustomer.createdAt
-                      )}
-                    </p>
-
-                  </div>
-
-                </div>
-
-                <div className="flex items-start gap-3">
-
-                  <BadgeCheck className="mt-1 size-4 text-muted-foreground" />
-
-                  <div>
-
-                    <p className="text-xs text-muted-foreground">
-                      Delivery eligibility
-                    </p>
-
-                    <p className="mt-1 text-sm font-medium">
-                      {selectedCustomer.emailVerified &&
-                      selectedCustomer.customerType === "UC_STUDENT" &&
-                      selectedCustomer.verificationStatus === "VERIFIED"
-                        ? "Campus pickup and delivery"
-                        : selectedCustomer.emailVerified
-                          ? "Campus pickup only"
-                          : "Email verification required"}
-                    </p>
-
-                  </div>
-
-                </div>
-
-              </section>
-
-              {/* Purchase history */}
-              <section className="rounded-xl border">
-
-                <div className="border-b p-5">
-
-                  <h3 className="text-sm font-semibold">
-                    Purchase history
-                  </h3>
-
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {completedOrders.length} completed orders
-                  </p>
-
-                </div>
-
-                {customerOrders.length > 0 ? (
-                  <div className="divide-y">
-
-                    {customerOrders.map((order) => (
-                      <button
-                        key={order.id}
-                        type="button"
-                        onClick={() =>
-                          setSelectedOrderId(order.id)
-                        }
-                        className="flex w-full flex-wrap items-center justify-between gap-3 p-5 text-left hover:bg-secondary/30"
-                      >
-
-                        <div>
-
-                          <p className="text-sm font-semibold">
-                            {order.id}
-                          </p>
-
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {formatOrderDate(order.createdAt)}
-                          </p>
-
-                        </div>
-
-                        <OrderStatus status={order.status} />
-
-                        <p className="text-sm font-semibold">
-                          {formatPrice(order.total)}
-                        </p>
-
-                      </button>
-                    ))}
-
-                  </div>
-                ) : (
-                  <div className="p-8 text-center">
-
-                    <ShoppingBag className="mx-auto size-8 text-muted-foreground" />
-
-                    <p className="mt-3 text-sm text-muted-foreground">
-                      No purchase history available.
-                    </p>
-
-                  </div>
-                )}
-
-              </section>
-
-            </div>
           )}
 
         </SheetContent>
@@ -762,5 +1519,7 @@ export default function AdminCustomersPage() {
       </Sheet>
 
     </div>
+
   );
+
 }

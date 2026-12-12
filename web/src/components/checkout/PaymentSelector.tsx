@@ -1,23 +1,18 @@
-
 import {
   Banknote,
+  CircleCheck,
   CreditCard,
-  Info,
 } from "lucide-react";
 
 import type {
-  PaymentMethod,
   FulfillmentMethod,
+  PaymentMethod,
 } from "@/types/checkout.types";
 
 interface PaymentSelectorProps {
   value: PaymentMethod;
-
   fulfillmentMethod: FulfillmentMethod;
-
-  onChange: (
-    method: PaymentMethod
-  ) => void;
+  onChange: (method: PaymentMethod) => void;
 }
 
 export default function PaymentSelector({
@@ -30,36 +25,24 @@ export default function PaymentSelector({
 
   return (
     <section className="space-y-6 border-t pt-10">
+      <p className="eyebrow">
+        03 / Payment method
+      </p>
 
-      <div>
-        <p className="eyebrow mb-3">
-          03 / Payment method
-        </p>
+      <h2 className="text-2xl font-bold">
+        How would you like to pay?
+      </h2>
 
-        <h2 className="text-2xl font-bold tracking-tight">
-          Choose your payment method.
-        </h2>
-
-        <p className="mt-2 text-sm text-muted-foreground">
-          Select how you would like to pay
-          for your merchandise.
-        </p>
-      </div>
-
-      <fieldset className="space-y-3">
-
-        <legend className="sr-only">
-          Payment method
-        </legend>
-
-        {/* Cash on pickup */}
+      <div className="space-y-3">
         <label
-          className={`flex items-start gap-4 rounded-xl border p-5 transition-colors ${
+          className={`flex items-start gap-4 rounded-xl border p-5 ${
             !cashAvailable
               ? "cursor-not-allowed opacity-50"
-              : value === "CASH_ON_PICKUP"
-                ? "cursor-pointer border-foreground bg-secondary/50"
-                : "cursor-pointer hover:bg-secondary/30"
+              : "cursor-pointer"
+          } ${
+            value === "CASH_ON_PICKUP"
+              ? "border-foreground bg-secondary/30"
+              : ""
           }`}
         >
           <input
@@ -71,19 +54,18 @@ export default function PaymentSelector({
             onChange={() =>
               onChange("CASH_ON_PICKUP")
             }
-            className="mt-1 size-4 shrink-0 accent-foreground"
+            className="sr-only"
           />
 
           <Banknote className="size-6 shrink-0" />
 
-          <div>
+          <div className="flex-1">
             <p className="font-semibold">
               Cash on pickup
             </p>
 
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Pay when collecting your merchandise
-              at the designated pickup location.
+            <p className="mt-1 text-xs text-muted-foreground">
+              Pay when collecting your merchandise.
             </p>
 
             {!cashAvailable && (
@@ -93,14 +75,16 @@ export default function PaymentSelector({
             )}
           </div>
 
+          {value === "CASH_ON_PICKUP" && (
+            <CircleCheck className="size-5 shrink-0" />
+          )}
         </label>
 
-        {/* Online payment */}
         <label
-          className={`flex cursor-pointer items-start gap-4 rounded-xl border p-5 transition-colors ${
+          className={`flex cursor-pointer items-start gap-4 rounded-xl border p-5 ${
             value === "ONLINE_PAYMENT"
-              ? "border-foreground bg-secondary/50"
-              : "hover:bg-secondary/30"
+              ? "border-foreground bg-secondary/30"
+              : ""
           }`}
         >
           <input
@@ -111,45 +95,41 @@ export default function PaymentSelector({
             onChange={() =>
               onChange("ONLINE_PAYMENT")
             }
-            className="mt-1 size-4 shrink-0 accent-foreground"
+            className="sr-only"
           />
 
           <CreditCard className="size-6 shrink-0" />
 
-          <div>
+          <div className="flex-1">
             <p className="font-semibold">
               Online payment
             </p>
 
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Pay electronically using a supported
-              payment provider.
+            <p className="mt-1 text-xs text-muted-foreground">
+              GCash, Maya or debit/credit card.
             </p>
 
-            <p className="mt-3 text-xs font-medium text-amber-700">
-              Payment integration pending
+            <span className="mt-3 inline-block rounded-full bg-secondary px-3 py-1 text-xs font-medium">
+              Simulated payment
+            </span>
+
+            <p className="mt-2 text-xs text-muted-foreground">
+              Academic demonstration only.
+              No real money will be charged.
             </p>
           </div>
 
+          {value === "ONLINE_PAYMENT" && (
+            <CircleCheck className="size-5 shrink-0" />
+          )}
         </label>
+      </div>
 
-      </fieldset>
-
-      {value === "ONLINE_PAYMENT" && (
-        <div className="flex items-start gap-3 rounded-lg border bg-secondary/50 p-4">
-
-          <Info className="mt-0.5 size-5 shrink-0" />
-
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Online payment is currently available
-            for interface testing only. No money
-            will be collected and no payment
-            transaction will be created.
-          </p>
-
-        </div>
+      {fulfillmentMethod === "DELIVERY" && (
+        <p className="text-xs text-muted-foreground">
+          Delivery orders require online payment.
+        </p>
       )}
-
     </section>
   );
 }

@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "UCverse",
+    "slug": "ucverse",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "ucverse",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ucverse.merch"
+    },
+    "android": {
+      "package": "com.ucverse.merch"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

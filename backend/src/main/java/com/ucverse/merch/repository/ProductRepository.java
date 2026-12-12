@@ -1,4 +1,3 @@
-
 package com.ucverse.merch.repository;
 
 import java.util.List;
@@ -9,7 +8,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.google.cloud.firestore.*;
+import com.google.cloud.firestore.CollectionReference;
+import com.google.cloud.firestore.DocumentReference;
+import com.google.cloud.firestore.DocumentSnapshot;
+import com.google.cloud.firestore.Firestore;
+import com.google.cloud.firestore.Query;
+import com.google.cloud.firestore.QueryDocumentSnapshot;
+import com.google.cloud.firestore.QuerySnapshot;
 
 @Repository
 public class ProductRepository {
@@ -28,18 +33,19 @@ public class ProductRepository {
 
         try {
 
-            DocumentReference reference =
-                    products().document();
+            DocumentReference reference = products().document();
 
             reference.create(data).get();
 
             return reference.getId();
 
         } catch (InterruptedException e) {
+
             Thread.currentThread().interrupt();
             throw databaseError(e);
 
         } catch (ExecutionException e) {
+
             throw databaseError(e);
         }
     }
@@ -54,17 +60,18 @@ public class ProductRepository {
                     .get();
 
         } catch (InterruptedException e) {
+
             Thread.currentThread().interrupt();
             throw databaseError(e);
 
         } catch (ExecutionException e) {
+
             throw databaseError(e);
         }
     }
 
     public List<QueryDocumentSnapshot> findAll(
-            boolean includeInactive
-    ) {
+            boolean includeInactive) {
 
         try {
 
@@ -74,8 +81,7 @@ public class ProductRepository {
 
                 query = query.whereEqualTo(
                         "isActive",
-                        true
-                );
+                        true);
             }
 
             return query
@@ -84,18 +90,19 @@ public class ProductRepository {
                     .getDocuments();
 
         } catch (InterruptedException e) {
+
             Thread.currentThread().interrupt();
             throw databaseError(e);
 
         } catch (ExecutionException e) {
+
             throw databaseError(e);
         }
     }
 
     public void update(
             String id,
-            Map<String, Object> data
-    ) {
+            Map<String, Object> data) {
 
         try {
 
@@ -105,22 +112,118 @@ public class ProductRepository {
                     .get();
 
         } catch (InterruptedException e) {
+
             Thread.currentThread().interrupt();
             throw databaseError(e);
 
         } catch (ExecutionException e) {
+
             throw databaseError(e);
         }
     }
 
+    public void deletePermanently(String id) {
+
+        if (id == null
+                || !id.matches("^[a-zA-Z0-9_-]{1,100}$")) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid product ID.");
+        }
+
+        try {
+
+            firestore.runTransaction(transaction -> {
+
+                DocumentReference reference = products().document(id);
+
+                DocumentSnapshot product = transaction.get(reference).get();
+
+                if (!product.exists()) {
+
+                    throw new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Product not found.");
+                }
+
+                if (Boolean.TRUE.equals(
+                        product.getBoolean("hasOrders"))) {
+
+                    throw productHasOrders();
+                }
+
+                // Protect orders created before hasOrders
+                // was introduced.
+
+                QuerySnapshot orders = transaction.get(
+                        firestore.collection("orders")).get();
+
+                for (QueryDocumentSnapshot order : orders.getDocuments()) {
+
+                    Object rawItems = order.get("items");
+
+                    if (!(rawItems instanceof List<?> items)) {
+                        continue;
+                    }
+
+                    for (Object rawItem : items) {
+
+                        if (!(rawItem instanceof Map<?, ?> item)) {
+                            continue;
+                        }
+
+                        if (id.equals(item.get("productId"))) {
+
+                            throw productHasOrders();
+                        }
+                    }
+                }
+
+                transaction.delete(reference);
+
+                return null;
+
+            }).get();
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+            throw databaseError(e);
+
+        } catch (ExecutionException e) {
+
+            throw databaseError(e);
+        }
+    }
+
+    private ResponseStatusException productHasOrders() {
+
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "This product appears in existing orders "
+                        + "and cannot be permanently deleted. "
+                        + "Mark it inactive instead.");
+    }
+
     private ResponseStatusException databaseError(
-            Exception cause
-    ) {
+            Exception cause) {
+
+        Throwable current = cause;
+
+        while (current != null) {
+
+            if (current instanceof ResponseStatusException exception) {
+
+                return exception;
+            }
+
+            current = current.getCause();
+        }
 
         return new ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "Product database is unavailable.",
-                cause
-        );
+                cause);
     }
 }

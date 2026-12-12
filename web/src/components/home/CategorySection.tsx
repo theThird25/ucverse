@@ -1,34 +1,69 @@
 
+import { ArrowUpRight, Tags } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight } from "lucide-react";
 
-const categories = [
-  {
-    id: "apparel",
-    name: "Apparel",
-    description: "Wear your campus identity.",
-    image: "/images/products/hoodie.svg",
-  },
-  {
-    id: "accessories",
-    name: "Accessories",
-    description: "Complete your everyday look.",
-    image: "/images/products/tote.svg",
-  },
-  {
-    id: "essentials",
-    name: "Essentials",
-    description: "Made for your daily routine.",
-    image: "/images/products/tumbler.svg",
-  },
-];
+import {
+  publicApiRequest,
+} from "@/services/public-api.service";
+
+import type {
+  StoreCategory,
+} from "@/types/storefront.types";
+
+const categoryImages: Record<string, string> = {
+  apparel: "/images/products/uc-hoodie.png",
+  accessories: "/images/products/uc-sling-bag.png",
+  drinkware: "/images/products/uc-tumbler.png",
+  essentials: "/images/products/uc-tumbler.png",
+};
 
 export default function CategorySection() {
+  const [categories, setCategories] =
+    useState<StoreCategory[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadCategories() {
+      try {
+        const result =
+          await publicApiRequest<StoreCategory[]>(
+            "/categories",
+            controller.signal
+          );
+
+        if (!controller.signal.aborted) {
+          setCategories(
+            result.filter(category => category.isActive)
+          );
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load categories."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadCategories();
+
+    return () => controller.abort();
+  }, []);
+
   return (
     <section className="bg-secondary">
       <div className="page-container section-spacing">
-
-        {/* Section heading */}
         <div className="mb-8">
           <p className="eyebrow mb-3">
             Find your essentials
@@ -43,42 +78,73 @@ export default function CategorySection() {
           </p>
         </div>
 
-        {/* Category cards */}
-        <div className="grid gap-4 sm:grid-cols-3 lg:gap-6">
-          {categories.map((category) => (
+        {loading ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[1, 2, 3].map(item => (
+              <div
+                key={item}
+                className="aspect-[5/4] animate-pulse rounded-lg bg-background"
+              />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="rounded-lg bg-background p-6">
+            <p className="text-sm text-muted-foreground">
+              Categories are temporarily unavailable.
+            </p>
+
             <Link
-              key={category.id}
-              to={`/shop?category=${category.id}`}
-              className="group overflow-hidden rounded-lg bg-background"
+              to="/shop"
+              className="mt-3 inline-block text-sm font-semibold underline"
             >
-              <div className="aspect-[5/4] overflow-hidden">
-                <img
-                  src={category.image}
-                  alt={category.name}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 p-5">
-                <div>
-                  <h3 className="text-lg font-semibold">
-                    {category.name}
-                  </h3>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {category.description}
-                  </p>
+              Browse all merchandise
+            </Link>
+          </div>
+        ) : categories.length === 0 ? (
+          <p className="py-8 text-sm text-muted-foreground">
+            Merchandise categories will be available soon.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-3 lg:gap-6">
+            {categories.map(category => (
+              <Link
+                key={category.id}
+                to={`/shop?category=${encodeURIComponent(category.id)}`}
+                className="group overflow-hidden rounded-lg bg-background"
+              >
+                <div className="flex aspect-[5/4] items-center justify-center overflow-hidden">
+                  {categoryImages[category.id] ? (
+                    <img
+                      src={categoryImages[category.id]}
+                      alt={category.name}
+                      loading="lazy"
+                      className="h-full w-full object-contain p-6 transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
+                    />
+                  ) : (
+                    <Tags className="size-16 text-muted-foreground" />
+                  )}
                 </div>
 
-                <ArrowUpRight
-                  size={22}
-                  className="shrink-0 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1 motion-reduce:transition-none"
-                />
-              </div>
-            </Link>
-          ))}
-        </div>
+                <div className="flex items-center justify-between gap-3 p-5">
+                  <div>
+                    <h3 className="text-lg font-semibold">
+                      {category.name}
+                    </h3>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {category.description}
+                    </p>
+                  </div>
+
+                  <ArrowUpRight
+                    size={22}
+                    className="shrink-0 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1"
+                  />
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

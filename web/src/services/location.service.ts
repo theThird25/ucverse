@@ -1,40 +1,20 @@
+import { publicApiRequest } from "@/services/public-api.service";
 import type { LocationOption } from "@/types/location.types";
-
-const BASE_URL = (
-  import.meta.env.VITE_PSGC_API_URL || "/psgc"
-).replace(/\/$/, "");
 
 async function fetchLocations(
   endpoint: string,
   signal?: AbortSignal
 ): Promise<LocationOption[]> {
-  const url = `${BASE_URL}${endpoint}`;
+  const result = await publicApiRequest<
+    LocationOption[] | { data: LocationOption[] }
+  >(`/psgc${endpoint}`, signal);
 
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `PSGC request failed: ${response.status} ${response.statusText}`
-    );
-  }
-
-  const result = await response.json();
-
-  // Support both direct arrays and wrapped responses.
   const items = Array.isArray(result)
     ? result
-    : result?.data;
+    : result.data;
 
   if (!Array.isArray(items)) {
-    console.error("Unexpected PSGC response:", result);
-
-    throw new Error("Invalid PSGC response format.");
+    throw new Error("Invalid address response.");
   }
 
   return items
@@ -42,9 +22,7 @@ async function fetchLocations(
       code: String(item.code),
       name: String(item.name),
     }))
-    .sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export const locationService = {

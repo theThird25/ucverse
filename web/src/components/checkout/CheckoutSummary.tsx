@@ -1,18 +1,13 @@
 
-import { Link } from "react-router-dom";
-
 import {
   ArrowRight,
-  ShoppingBag,
   LoaderCircle,
+  ShoppingBag,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import { useCart } from "@/hooks/useCart";
-
-import {
-  formatPrice,
-  getProductById,
-} from "@/data/product";
+import { formatStorePrice } from "@/lib/product-adapter";
 
 import type {
   FulfillmentMethod,
@@ -33,57 +28,49 @@ export default function CheckoutSummary({
     items,
     subtotal,
     cartCount,
+    getProduct,
+    loading,
+    hasUnavailableItems,
   } = useCart();
-
-  const isPickup =
-    fulfillmentMethod === "PICKUP";
 
   return (
     <aside className="h-fit lg:sticky lg:top-8">
-
       <div className="rounded-xl border bg-secondary/40 p-6 sm:p-8">
 
-        {/* Heading */}
-        <div className="flex items-center justify-between gap-4">
-
+        <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold tracking-tight">
             Order summary
           </h2>
 
           <ShoppingBag className="size-5" />
-
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-3">
-
+        <div className="mt-3 flex items-center justify-between">
           <p className="text-xs text-muted-foreground">
             {cartCount} items
           </p>
 
           <Link
             to="/cart"
-            className="text-xs font-medium underline underline-offset-4"
+            className="text-xs font-medium underline"
           >
             Edit bag
           </Link>
-
         </div>
 
-        {/* Products */}
         <div className="mt-6 divide-y">
-
           {items.map((item) => {
-            const product = getProductById(
-              item.productId
-            );
+            const product = getProduct(item.productId);
 
             if (!product) {
               return (
                 <p
                   key={`${item.productId}-${item.size}`}
-                  className="py-4 text-xs text-destructive"
+                  className="py-4 text-sm text-destructive"
                 >
-                  Product unavailable
+                  {loading
+                    ? "Loading product..."
+                    : "Product unavailable"}
                 </p>
               );
             }
@@ -93,23 +80,19 @@ export default function CheckoutSummary({
                 key={`${item.productId}-${item.size}`}
                 className="flex items-start gap-4 py-5"
               >
-
                 <div className="relative shrink-0">
-
                   <img
                     src={product.image}
                     alt={product.name}
                     className="h-24 w-20 rounded-lg bg-secondary object-cover"
                   />
 
-                  <span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-foreground px-1 text-xs font-semibold text-background">
+                  <span className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">
                     {item.quantity}
                   </span>
-
                 </div>
 
                 <div className="min-w-0 flex-1">
-
                   <p className="text-sm font-semibold">
                     {product.name}
                   </p>
@@ -119,100 +102,101 @@ export default function CheckoutSummary({
                   </p>
 
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {formatPrice(product.price)} each
+                    {formatStorePrice(
+                      product.priceCentavos / 100
+                    )} each
                   </p>
 
-                  <p className="mt-2 text-sm font-semibold tabular-nums">
-                    {formatPrice(
-                      product.price * item.quantity
+                  <p className="mt-2 text-sm font-semibold">
+                    {formatStorePrice(
+                      (product.priceCentavos *
+                        item.quantity) / 100
                     )}
                   </p>
-
                 </div>
-
               </div>
             );
           })}
-
         </div>
 
-        {/* Pricing */}
         <div className="space-y-4 border-t pt-6">
-
-          <div className="flex items-center justify-between gap-3 text-sm">
+          <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">
               Subtotal
             </span>
 
-            <span className="font-medium tabular-nums">
-              {formatPrice(subtotal)}
+            <span className="font-medium">
+              {formatStorePrice(subtotal)}
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-3 text-sm">
-
+          <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">
-              {isPickup
-                ? "Pickup fee"
-                : "Delivery fee"}
+              Delivery fee
             </span>
 
-            <span className="text-xs font-medium">
-              {isPickup
-                ? "Free (preview)"
-                : "To be calculated"}
-            </span>
-
+            <span>{formatStorePrice(0)}</span>
           </div>
 
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">
+              Fulfillment
+            </span>
+
+            <span className="font-medium">
+              {fulfillmentMethod === "PICKUP"
+                ? "Campus pickup"
+                : "Delivery"}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between border-t pt-5">
+            <span className="text-lg font-semibold">
+              Total
+            </span>
+
+            <span className="text-2xl font-bold">
+              {formatStorePrice(subtotal)}
+            </span>
+          </div>
         </div>
 
-        {/* Total */}
-        <div className="mt-6 flex items-center justify-between gap-4 border-t pt-6">
+        {hasUnavailableItems && (
+          <p className="mt-5 rounded-lg bg-red-50 p-3 text-xs text-red-700">
+            Please check your shopping bag.
+            Some products may be unavailable.
+          </p>
+        )}
 
-          <span className="text-lg font-semibold">
-            {isPickup
-              ? "Estimated total"
-              : "Merchandise total"}
-          </span>
-
-          <span className="text-2xl font-bold tracking-tight tabular-nums">
-            {formatPrice(subtotal)}
-          </span>
-
-        </div>
-
-        <p className="mt-3 text-xs text-muted-foreground">
-          Final pricing will be confirmed by
-          the order service.
-        </p>
-
-        {/* Submit checkout */}
         <button
           type="submit"
-          disabled={!canSubmit || submitting}
-          className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-lg bg-black px-4 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={
+            !canSubmit ||
+            submitting ||
+            loading ||
+            hasUnavailableItems ||
+            cartCount === 0
+          }
+          className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-lg bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {submitting ? (
             <>
-              <LoaderCircle className="size-4 animate-spin" />
-              Reviewing order...
+              <LoaderCircle className="size-5 animate-spin" />
+              Processing...
             </>
           ) : (
             <>
-              Review order
+              Continue checkout
               <ArrowRight className="size-4" />
             </>
           )}
         </button>
 
-        <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
-          Frontend preview only. No actual order
-          or payment will be submitted.
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          UCverse Merch Store
         </p>
 
       </div>
-
     </aside>
   );
 }

@@ -14,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.FieldValue;
-
 import com.ucverse.merch.dto.ProductRequest;
 import com.ucverse.merch.dto.ProductResponse;
 import com.ucverse.merch.repository.ProductRepository;
@@ -22,395 +21,344 @@ import com.ucverse.merch.repository.ProductRepository;
 @Service
 public class ProductService {
 
-    private final ProductRepository repository;
-    private final CategoryService categoryService;
+        private final ProductRepository repository;
+        private final CategoryService categoryService;
 
-    public ProductService(
-            ProductRepository repository,
-            CategoryService categoryService
-    ) {
+        public ProductService(
+                        ProductRepository repository,
+                        CategoryService categoryService) {
 
-        this.repository = repository;
-        this.categoryService = categoryService;
-    }
-
-    public ProductResponse createProduct(
-            ProductRequest request
-    ) {
-
-        categoryService.requireActiveCategory(
-                request.category()
-        );
-
-        Map<String, Object> data =
-                productData(request);
-
-        Map<String, Long> stockBySize = new HashMap<>();
-
-        for (String size : request.sizes()) {
-
-        stockBySize.put(size.trim(), 0L);
+                this.repository = repository;
+                this.categoryService = categoryService;
         }
 
-        data.put("stockBySize", stockBySize);
+        public ProductResponse createProduct(
+                        ProductRequest request) {
 
-        data.put("stock", 0L);
+                categoryService.requireActiveCategory(
+                                request.category());
 
-        data.put("lowStockThreshold", 5L);
+                Map<String, Object> data = productData(request);
 
-        data.put(
-                "createdAt",
-                FieldValue.serverTimestamp()
-        );
+                Map<String, Long> stockBySize = new HashMap<>();
 
-        data.put(
-                "updatedAt",
-                FieldValue.serverTimestamp()
-        );
+                for (String size : request.sizes()) {
 
-        String id = repository.create(data);
+                        stockBySize.put(size.trim(), 0L);
+                }
 
-        return getProduct(id, true);
-    }
+                data.put("stockBySize", stockBySize);
 
-    public ProductResponse updateProduct(
-            String id,
-            ProductRequest request
-    ) {
+                data.put("stock", 0L);
+                data.put("hasOrders", false);
 
-        ProductResponse existing = getProduct(id, true);
+                data.put("lowStockThreshold", 5L);
 
-        List<String> requestedSizes = request.sizes()
-                .stream()
-                .map(String::trim)
-                .distinct()
-                .toList();
+                data.put(
+                                "createdAt",
+                                FieldValue.serverTimestamp());
 
-        if (!existing.sizes().equals(requestedSizes)) {
+                data.put(
+                                "updatedAt",
+                                FieldValue.serverTimestamp());
 
-        throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Product sizes cannot be changed through ordinary product editing."
-        );
+                String id = repository.create(data);
+
+                return getProduct(id, true);
         }
 
-        categoryService.requireActiveCategory(
-                request.category()
-        );
+        public void deleteProduct(String id) {
 
-        Map<String, Object> data =
-                productData(request);
-
-        data.put(
-                "updatedAt",
-                FieldValue.serverTimestamp()
-        );
-
-        repository.update(id, data);
-
-        return getProduct(id, true);
-    }
-
-    public ProductResponse getProduct(
-            String id,
-            boolean includeInactive
-    ) {
-
-        DocumentSnapshot document =
                 requireProduct(id);
 
-        ProductResponse product =
-                ProductResponse.from(document);
-
-        if (!includeInactive && !product.isActive()) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Product not found."
-            );
+                repository.deletePermanently(id);
         }
 
-        return product;
-    }
+        public ProductResponse updateProduct(
+                        String id,
+                        ProductRequest request) {
 
-    public List<ProductResponse> getProducts(
-            boolean includeInactive,
-            String search,
-            String category,
-            Long minPrice,
-            Long maxPrice,
-            Boolean inStock,
-            Boolean featured,
-            String sort
-    ) {
+                ProductResponse existing = getProduct(id, true);
 
-        if ((minPrice != null && minPrice < 0)
-                || (maxPrice != null && maxPrice < 0)
-                || (minPrice != null
-                    && maxPrice != null
-                    && minPrice > maxPrice)) {
+                List<String> requestedSizes = request.sizes()
+                                .stream()
+                                .map(String::trim)
+                                .distinct()
+                                .toList();
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid price range."
-            );
+                if (!existing.sizes().equals(requestedSizes)) {
+
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "Product sizes cannot be changed through ordinary product editing.");
+                }
+
+                categoryService.requireActiveCategory(
+                                request.category());
+
+                Map<String, Object> data = productData(request);
+
+                data.put(
+                                "updatedAt",
+                                FieldValue.serverTimestamp());
+
+                repository.update(id, data);
+
+                return getProduct(id, true);
         }
 
-        String keyword = search == null
-                ? ""
-                : search.trim().toLowerCase(Locale.ROOT);
+        public ProductResponse getProduct(
+                        String id,
+                        boolean includeInactive) {
 
-        return repository.findAll(includeInactive)
-                .stream()
-                .map(ProductResponse::from)
+                DocumentSnapshot document = requireProduct(id);
 
-                .filter(product ->
-                        keyword.isEmpty()
-                        || contains(product.name(), keyword)
-                        || contains(
-                                product.description(),
-                                keyword
-                        )
-                )
+                ProductResponse product = ProductResponse.from(document);
 
-                .filter(product ->
-                        category == null
-                        || category.isBlank()
-                        || category.equals(product.category())
-                )
+                if (!includeInactive && !product.isActive()) {
 
-                .filter(product ->
-                        minPrice == null
-                        || product.priceCentavos() >= minPrice
-                )
+                        throw new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "Product not found.");
+                }
 
-                .filter(product ->
-                        maxPrice == null
-                        || product.priceCentavos() <= maxPrice
-                )
-
-                .filter(product ->
-                        inStock == null
-                        || (product.stock() > 0) == inStock
-                )
-
-                .filter(product ->
-                        featured == null
-                        || product.isFeatured() == featured
-                )
-
-                .sorted(sortComparator(sort))
-
-                .toList();
-    }
-
-    public ProductResponse deactivateProduct(
-            String id
-    ) {
-
-        requireProduct(id);
-
-        repository.update(
-                id,
-                Map.of(
-                        "isActive", false,
-                        "isFeatured", false,
-                        "updatedAt",
-                        FieldValue.serverTimestamp()
-                )
-        );
-
-        return getProduct(id, true);
-    }
-
-    public ProductResponse activateProduct(
-            String id
-    ) {
-
-        ProductResponse product =
-                getProduct(id, true);
-
-        categoryService.requireActiveCategory(
-                product.category()
-        );
-
-        repository.update(
-                id,
-                Map.of(
-                        "isActive", true,
-                        "updatedAt",
-                        FieldValue.serverTimestamp()
-                )
-        );
-
-        return getProduct(id, true);
-    }
-
-    private DocumentSnapshot requireProduct(
-            String id
-    ) {
-
-        if (id == null
-                || !id.matches("^[a-zA-Z0-9_-]{1,100}$")) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid product ID."
-            );
+                return product;
         }
 
-        DocumentSnapshot document =
-                repository.findById(id);
+        public List<ProductResponse> getProducts(
+                        boolean includeInactive,
+                        String search,
+                        String category,
+                        Long minPrice,
+                        Long maxPrice,
+                        Boolean inStock,
+                        Boolean featured,
+                        String sort) {
 
-        if (!document.exists()) {
+                if ((minPrice != null && minPrice < 0)
+                                || (maxPrice != null && maxPrice < 0)
+                                || (minPrice != null
+                                                && maxPrice != null
+                                                && minPrice > maxPrice)) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Product not found."
-            );
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Invalid price range.");
+                }
+
+                String keyword = search == null
+                                ? ""
+                                : search.trim().toLowerCase(Locale.ROOT);
+
+                return repository.findAll(includeInactive)
+                                .stream()
+                                .map(ProductResponse::from)
+
+                                .filter(product -> keyword.isEmpty()
+                                                || contains(product.name(), keyword)
+                                                || contains(
+                                                                product.description(),
+                                                                keyword))
+
+                                .filter(product -> category == null
+                                                || category.isBlank()
+                                                || category.equals(product.category()))
+
+                                .filter(product -> minPrice == null
+                                                || product.priceCentavos() >= minPrice)
+
+                                .filter(product -> maxPrice == null
+                                                || product.priceCentavos() <= maxPrice)
+
+                                .filter(product -> inStock == null
+                                                || (product.stock() > 0) == inStock)
+
+                                .filter(product -> featured == null
+                                                || product.isFeatured() == featured)
+
+                                .sorted(sortComparator(sort))
+
+                                .toList();
         }
 
-        return document;
-    }
+        public ProductResponse deactivateProduct(
+                        String id) {
 
-    private Map<String, Object> productData(
-            ProductRequest request
-    ) {
+                requireProduct(id);
 
-        validateImage(request.image());
+                repository.update(
+                                id,
+                                Map.of(
+                                                "isActive", false,
+                                                "isFeatured", false,
+                                                "updatedAt",
+                                                FieldValue.serverTimestamp()));
 
-        request.images().forEach(this::validateImage);
-
-        List<String> sizes = request.sizes()
-                .stream()
-                .map(String::trim)
-                .distinct()
-                .toList();
-
-        Map<String, Object> data = new HashMap<>();
-
-        data.put("name", request.name().trim());
-
-        data.put(
-                "description",
-                request.description().trim()
-        );
-
-        data.put("category", request.category());
-
-        data.put(
-                "priceCentavos",
-                request.priceCentavos()
-        );
-
-        data.put("image", request.image());
-
-        data.put(
-                "images",
-                request.images().stream()
-                        .distinct()
-                        .toList()
-        );
-
-        data.put("sizes", sizes);
-
-        data.put("isActive", request.isActive());
-
-        data.put(
-                "isFeatured",
-                request.isActive()
-                        && request.isFeatured()
-        );
-
-        return data;
-    }
-
-    private void validateImage(String value) {
-
-        if (value.matches(
-                "^/images/products/[a-zA-Z0-9._-]+$"
-        )) {
-            return;
+                return getProduct(id, true);
         }
 
-        try {
+        public ProductResponse activateProduct(
+                        String id) {
 
-            URI uri = URI.create(value);
+                ProductResponse product = getProduct(id, true);
 
-            if ("https".equalsIgnoreCase(uri.getScheme())
-                    && uri.getHost() != null
-                    && uri.getUserInfo() == null) {
-                return;
-            }
+                categoryService.requireActiveCategory(
+                                product.category());
 
-        } catch (IllegalArgumentException ignored) {
-            // Invalid URI.
+                repository.update(
+                                id,
+                                Map.of(
+                                                "isActive", true,
+                                                "updatedAt",
+                                                FieldValue.serverTimestamp()));
+
+                return getProduct(id, true);
         }
 
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Invalid product image URL."
-        );
-    }
+        private DocumentSnapshot requireProduct(
+                        String id) {
 
-    private boolean contains(
-            String value,
-            String keyword
-    ) {
+                if (id == null
+                                || !id.matches("^[a-zA-Z0-9_-]{1,100}$")) {
 
-        return value != null
-                && value.toLowerCase(Locale.ROOT)
-                        .contains(keyword);
-    }
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Invalid product ID.");
+                }
 
-    private Comparator<ProductResponse> sortComparator(
-            String sort
-    ) {
+                DocumentSnapshot document = repository.findById(id);
 
-        Comparator<ProductResponse> newest =
-                Comparator.comparing(
-                        ProductResponse::createdAt,
-                        Comparator.nullsLast(
-                                Comparator.reverseOrder()
-                        )
-                );
+                if (!document.exists()) {
 
-        String selected = sort == null
-                ? "featured"
-                : sort;
+                        throw new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "Product not found.");
+                }
 
-        return switch (selected) {
+                return document;
+        }
 
-            case "price-low" ->
-                    Comparator.comparingLong(
-                            ProductResponse::priceCentavos
-                    );
+        private Map<String, Object> productData(
+                        ProductRequest request) {
 
-            case "price-high" ->
-                    Comparator.comparingLong(
-                            ProductResponse::priceCentavos
-                    ).reversed();
+                validateImage(request.image());
 
-            case "name" ->
-                    Comparator.comparing(
-                            ProductResponse::name,
-                            String.CASE_INSENSITIVE_ORDER
-                    );
+                request.images().forEach(this::validateImage);
 
-            case "new" -> newest;
+                List<String> sizes = request.sizes()
+                                .stream()
+                                .map(String::trim)
+                                .distinct()
+                                .toList();
 
-            case "featured" ->
-                    Comparator.comparing(
-                            ProductResponse::isFeatured
-                    )
-                    .reversed()
-                    .thenComparing(newest);
+                Map<String, Object> data = new HashMap<>();
 
-            default ->
-                    throw new ResponseStatusException(
-                            HttpStatus.BAD_REQUEST,
-                            "Invalid sorting option."
-                    );
-        };
-    }
+                data.put("name", request.name().trim());
+
+                data.put(
+                                "description",
+                                request.description().trim());
+
+                data.put("category", request.category());
+
+                data.put(
+                                "priceCentavos",
+                                request.priceCentavos());
+
+                data.put("image", request.image());
+
+                data.put(
+                                "images",
+                                request.images().stream()
+                                                .distinct()
+                                                .toList());
+
+                data.put("sizes", sizes);
+
+                data.put("isActive", request.isActive());
+
+                data.put(
+                                "isFeatured",
+                                request.isActive()
+                                                && request.isFeatured());
+
+                return data;
+        }
+
+        private void validateImage(String value) {
+
+                if (value.matches(
+                                "^/images/products/[a-zA-Z0-9._-]+$")) {
+                        return;
+                }
+
+                try {
+
+                        URI uri = URI.create(value);
+
+                        if ("https".equalsIgnoreCase(uri.getScheme())
+                                        && uri.getHost() != null
+                                        && uri.getUserInfo() == null) {
+                                return;
+                        }
+
+                } catch (IllegalArgumentException ignored) {
+                        // Invalid URI.
+                }
+
+                throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Invalid product image URL.");
+        }
+
+        private boolean contains(
+                        String value,
+                        String keyword) {
+
+                return value != null
+                                && value.toLowerCase(Locale.ROOT)
+                                                .contains(keyword);
+        }
+
+        private Comparator<ProductResponse> sortComparator(
+                        String sort) {
+
+                Comparator<ProductResponse> newest = Comparator.comparing(
+                                ProductResponse::createdAt,
+                                Comparator.nullsLast(
+                                                Comparator.reverseOrder()));
+
+                String selected = sort == null
+                                ? "featured"
+                                : sort;
+
+                return switch (selected) {
+
+                        case "price-low" ->
+                                Comparator.comparingLong(
+                                                ProductResponse::priceCentavos);
+
+                        case "price-high" ->
+                                Comparator.comparingLong(
+                                                ProductResponse::priceCentavos).reversed();
+
+                        case "name" ->
+                                Comparator.comparing(
+                                                ProductResponse::name,
+                                                String.CASE_INSENSITIVE_ORDER);
+
+                        case "new" -> newest;
+
+                        case "featured" ->
+                                Comparator.comparing(
+                                                ProductResponse::isFeatured)
+                                                .reversed()
+                                                .thenComparing(newest);
+
+                        default ->
+                                throw new ResponseStatusException(
+                                                HttpStatus.BAD_REQUEST,
+                                                "Invalid sorting option.");
+                };
+        }
 }

@@ -1,334 +1,24 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
-  Search,
-  GraduationCap,
-  Clock,
   BadgeCheck,
+  Clock,
+  GraduationCap,
+  RefreshCw,
   XCircle,
-  Eye,
-  FileText,
-  CheckCircle2,
 } from "lucide-react";
 
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  verificationService,
+} from "@/services/verification.service";
 
-import AdminPageHeading from "@/components/admin/AdminPageHeading";
-
-import { useVerification } from "@/hooks/useVerification";
-
-import {
-  reviewVerification,
-  verificationLabels,
-  type VerificationRequest,
-  type VerificationStatus,
-} from "@/data/verification";
-
-import { formatOrderDate } from "@/data/orders";
-
-function StatusBadge({
-  status,
-}: {
-  status: VerificationStatus;
-}) {
-  const styles = {
-    UNVERIFIED:
-      "bg-neutral-100 text-neutral-600 border-neutral-200",
-    PENDING:
-      "bg-amber-50 text-amber-700 border-amber-200",
-    VERIFIED:
-      "bg-green-50 text-green-700 border-green-200",
-    REJECTED:
-      "bg-red-50 text-red-700 border-red-200",
-  };
-
-  return (
-    <span
-      className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${styles[status]}`}
-    >
-      {verificationLabels[status]}
-    </span>
-  );
-}
-
-function ReviewDetails({
-  request,
-}: {
-  request: VerificationRequest;
-}) {
-  const [remarks, setRemarks] = useState("");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
-  const [decision, setDecision] = useState<
-    "VERIFIED" | "REJECTED" | null
-  >(null);
-
-  function handleReview() {
-    if (!decision) return;
-
-    setError("");
-    setNotice("");
-
-    try {
-      reviewVerification(
-        request.id,
-        decision,
-        remarks
-      );
-
-      setNotice(
-        decision === "VERIFIED"
-          ? "Demo application approved."
-          : "Demo application rejected."
-      );
-
-      setDecision(null);
-      setRemarks("");
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to review application."
-      );
-    }
-  }
-
-  const fields = [
-    {
-      label: "Student name",
-      value: request.customerName,
-    },
-    {
-      label: "Email address",
-      value: request.email,
-    },
-    {
-      label: "Demo student number",
-      value: request.studentNumber,
-    },
-    {
-      label: "Programme",
-      value: request.programme,
-    },
-    {
-      label: "Campus",
-      value: request.campus,
-    },
-    {
-      label: "Submitted",
-      value: formatOrderDate(request.submittedAt),
-    },
-  ];
-
-  return (
-    <div className="space-y-6">
-
-      <section className="rounded-xl border bg-secondary/40 p-5">
-
-        <GraduationCap className="mb-4 size-8" />
-
-        <p className="text-xs text-muted-foreground">
-          Application reference
-        </p>
-
-        <h2 className="mt-2 text-2xl font-bold">
-          {request.id}
-        </h2>
-
-        <div className="mt-4">
-          <StatusBadge status={request.status} />
-        </div>
-
-      </section>
-
-      <section className="space-y-5 rounded-xl border p-5">
-
-        <h3 className="text-sm font-semibold">
-          Student information
-        </h3>
-
-        {fields.map((field) => (
-          <div key={field.label}>
-
-            <p className="text-xs text-muted-foreground">
-              {field.label}
-            </p>
-
-            <p className="mt-1 break-words text-sm font-medium">
-              {field.value}
-            </p>
-
-          </div>
-        ))}
-
-      </section>
-
-      <section className="rounded-xl border p-5">
-
-        <div className="mb-4 flex items-center gap-2">
-          <FileText className="size-4" />
-          <h3 className="text-sm font-semibold">
-            Supporting documents
-          </h3>
-        </div>
-
-        <div className="rounded-lg border border-dashed p-6 text-center">
-
-          <FileText className="mx-auto size-8 text-muted-foreground" />
-
-          <p className="mt-3 text-sm font-medium">
-            Demo document placeholder
-          </p>
-
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Secure document upload and review will
-            be available after backend integration.
-          </p>
-
-        </div>
-
-      </section>
-
-      {request.status === "PENDING" ? (
-        <section className="space-y-4 rounded-xl border p-5">
-
-          <h3 className="text-sm font-semibold">
-            Review application
-          </h3>
-
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            These actions update the demonstration
-            record only. They do not grant real
-            student privileges.
-          </p>
-
-          <div className="grid grid-cols-2 gap-3">
-
-            <button
-              type="button"
-              onClick={() => {
-                setDecision("VERIFIED");
-                setError("");
-              }}
-              className={`flex items-center justify-center gap-2 rounded-lg border p-3 text-sm font-medium ${
-                decision === "VERIFIED"
-                  ? "border-green-600 bg-green-50 text-green-700"
-                  : "hover:bg-secondary"
-              }`}
-            >
-              <BadgeCheck className="size-4" />
-              Approve
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDecision("REJECTED");
-                setError("");
-              }}
-              className={`flex items-center justify-center gap-2 rounded-lg border p-3 text-sm font-medium ${
-                decision === "REJECTED"
-                  ? "border-red-600 bg-red-50 text-red-700"
-                  : "hover:bg-secondary"
-              }`}
-            >
-              <XCircle className="size-4" />
-              Reject
-            </button>
-
-          </div>
-
-          <label className="block">
-
-            <span className="mb-2 block text-xs font-medium">
-              {decision === "REJECTED"
-                ? "Rejection reason (required)"
-                : "Review remarks (optional)"}
-            </span>
-
-            <textarea
-              value={remarks}
-              onChange={(event) =>
-                setRemarks(event.target.value)
-              }
-              rows={4}
-              maxLength={500}
-              placeholder="Enter review remarks..."
-              className="w-full rounded-lg border bg-background p-3 text-sm"
-            />
-
-          </label>
-
-          <button
-            type="button"
-            disabled={
-              !decision ||
-              (
-                decision === "REJECTED" &&
-                !remarks.trim()
-              )
-            }
-            onClick={handleReview}
-            className="h-11 w-full rounded-lg bg-foreground text-sm font-medium text-background disabled:opacity-40"
-          >
-            Confirm demo decision
-          </button>
-
-        </section>
-      ) : (
-        <section className="space-y-3 rounded-xl border p-5">
-
-          <h3 className="text-sm font-semibold">
-            Review result
-          </h3>
-
-          <StatusBadge status={request.status} />
-
-          {request.reviewedAt && (
-            <p className="text-xs text-muted-foreground">
-              Reviewed {formatOrderDate(request.reviewedAt)}
-            </p>
-          )}
-
-          <p className="text-sm leading-relaxed">
-            {request.remarks || "No remarks provided."}
-          </p>
-
-        </section>
-      )}
-
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
-          {error}
-        </p>
-      )}
-
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
-        >
-          <CheckCircle2 className="size-5 shrink-0" />
-          {notice}
-        </div>
-      )}
-
-    </div>
-  );
-}
+import type {
+  VerificationRecord,
+} from "@/services/verification.service";
 
 export default function AdminVerificationPage() {
-  const requests = useVerification();
+  const [requests, setRequests] =
+    useState<VerificationRecord[]>([]);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -336,7 +26,45 @@ export default function AdminVerificationPage() {
   const [selectedId, setSelectedId] =
     useState<string | null>(null);
 
-  const selectedRequest = requests.find(
+  const [remarks, setRemarks] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    setLoading(true);
+    setError("");
+
+    verificationService
+      .getAll(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setRequests(data);
+        }
+      })
+      .catch((exception) => {
+        if (!controller.signal.aborted) {
+          setError(
+            exception instanceof Error
+              ? exception.message
+              : "Unable to load applications."
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [refresh]);
+
+  const selected = requests.find(
     (request) => request.id === selectedId
   );
 
@@ -345,7 +73,6 @@ export default function AdminVerificationPage() {
       label: "Total applications",
       value: requests.length,
       icon: GraduationCap,
-      color: "bg-secondary",
     },
     {
       label: "Pending review",
@@ -353,7 +80,6 @@ export default function AdminVerificationPage() {
         (item) => item.status === "PENDING"
       ).length,
       icon: Clock,
-      color: "bg-amber-50 text-amber-700",
     },
     {
       label: "Verified students",
@@ -361,7 +87,6 @@ export default function AdminVerificationPage() {
         (item) => item.status === "VERIFIED"
       ).length,
       icon: BadgeCheck,
-      color: "bg-green-50 text-green-700",
     },
     {
       label: "Rejected",
@@ -369,7 +94,6 @@ export default function AdminVerificationPage() {
         (item) => item.status === "REJECTED"
       ).length,
       icon: XCircle,
-      color: "bg-red-50 text-red-700",
     },
   ];
 
@@ -377,30 +101,103 @@ export default function AdminVerificationPage() {
 
   const filteredRequests = requests.filter(
     (request) =>
-      (
-        request.customerName.toLowerCase().includes(query) ||
-        request.email.toLowerCase().includes(query) ||
-        request.studentNumber.toLowerCase().includes(query) ||
-        request.id.toLowerCase().includes(query)
+      [
+        request.customerName,
+        request.email,
+        request.studentNumber,
+        request.id,
+      ].some((value) =>
+        (value ?? "").toLowerCase().includes(query)
       ) &&
-      (
-        status === "all" ||
-        request.status === status
-      )
+      (status === "all" || request.status === status)
   );
+
+  async function review(
+    decision: "VERIFIED" | "REJECTED"
+  ) {
+    if (
+      !selected ||
+      selected.status !== "PENDING" ||
+      saving
+    ) {
+      return;
+    }
+
+    if (decision === "REJECTED" && !remarks.trim()) {
+      setError("Please provide a rejection reason.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      decision === "VERIFIED"
+        ? "Approve this student application?"
+        : "Reject this student application?"
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const updated = await verificationService.review(
+        selected.id,
+        decision,
+        remarks.trim()
+      );
+
+      setRequests((current) =>
+        current.map((item) =>
+          item.id === updated.id ? updated : item
+        )
+      );
+
+      setNotice(
+        decision === "VERIFIED"
+          ? "Student application approved."
+          : "Student application rejected."
+      );
+
+      setSelectedId(null);
+      setRemarks("");
+    } catch (exception) {
+      setError(
+        exception instanceof Error
+          ? exception.message
+          : "Unable to review application."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
 
-      <AdminPageHeading
-        title="Student verification"
-        description="Review student applications and manage verification requests."
-      />
+      <header className="flex flex-wrap items-center justify-between gap-4">
 
-      <div className="rounded-lg border bg-background p-4 text-xs text-muted-foreground">
-        Frontend demonstration — all applications
-        contain fictional student information.
-      </div>
+        <div>
+          <h1 className="text-2xl font-bold">
+            Student verification
+          </h1>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            Review UC student applications.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={loading || saving}
+          onClick={() => setRefresh((value) => value + 1)}
+          className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm"
+        >
+          <RefreshCw className="size-4" />
+          Refresh
+        </button>
+
+      </header>
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
 
@@ -412,53 +209,59 @@ export default function AdminVerificationPage() {
               key={item.label}
               className="rounded-xl border bg-background p-5"
             >
-
               <div className="flex items-center justify-between gap-2">
 
-                <p className="text-xs font-medium text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {item.label}
                 </p>
 
-                <div
-                  className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.color}`}
-                >
-                  <Icon className="size-4" />
-                </div>
+                <Icon className="size-5" />
 
               </div>
 
               <p className="mt-4 text-3xl font-bold">
-                {item.value}
+                {loading ? "—" : item.value}
               </p>
-
             </div>
           );
         })}
 
       </div>
 
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 p-4 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      )}
+
+      {notice && (
+        <p
+          role="status"
+          className="rounded-lg bg-green-50 p-4 text-sm text-green-700"
+        >
+          {notice}
+        </p>
+      )}
+
       <section className="rounded-xl border bg-background">
 
         <div className="flex flex-wrap gap-3 border-b p-5">
 
-          <div className="relative min-w-48 flex-1">
-
-            <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
-
-            <input
-              aria-label="Search applications"
-              value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
-              placeholder="Search name, email or reference..."
-              className="h-11 w-full rounded-lg border bg-background pl-10 pr-3 text-sm"
-            />
-
-          </div>
+          <input
+            aria-label="Search applications"
+            value={search}
+            onChange={(event) =>
+              setSearch(event.target.value)
+            }
+            placeholder="Search name, email or student ID"
+            className="h-11 min-w-48 flex-1 rounded-lg border bg-background px-4 text-sm"
+          />
 
           <select
-            aria-label="Verification status"
+            aria-label="Filter status"
             value={status}
             onChange={(event) =>
               setStatus(event.target.value)
@@ -471,93 +274,107 @@ export default function AdminVerificationPage() {
             <option value="REJECTED">Rejected</option>
           </select>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSearch("");
-              setStatus("all");
-            }}
-            className="px-2 text-xs font-medium text-muted-foreground"
-          >
-            Clear filters
-          </button>
-
         </div>
 
-        {filteredRequests.length > 0 ? (
+        {loading ? (
+          <p className="p-10 text-center text-sm">
+            Loading student applications...
+          </p>
+        ) : filteredRequests.length === 0 ? (
+          <div className="p-12 text-center">
+
+            <GraduationCap className="mx-auto size-10 text-muted-foreground" />
+
+            <h3 className="mt-4 font-semibold">
+              No applications found
+            </h3>
+
+            <p className="mt-2 text-sm text-muted-foreground">
+              {error
+                ? "Please refresh and try again."
+                : "Student applications will appear here."}
+            </p>
+
+          </div>
+        ) : (
           <div className="overflow-x-auto">
 
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="w-full min-w-[750px] text-left text-sm">
 
               <thead className="border-b bg-secondary/40">
-
                 <tr>
                   {[
-                    "Reference",
                     "Student",
-                    "Programme",
+                    "Student ID",
                     "Submitted",
                     "Status",
                     "Action",
                   ].map((heading) => (
                     <th
                       key={heading}
-                      scope="col"
-                      className="px-5 py-4 text-xs font-medium text-muted-foreground"
+                      className="px-5 py-4"
                     >
                       {heading}
                     </th>
                   ))}
                 </tr>
-
               </thead>
 
               <tbody className="divide-y">
 
                 {filteredRequests.map((request) => (
-                  <tr
-                    key={request.id}
-                    className="hover:bg-secondary/20"
-                  >
-
-                    <td className="px-5 py-4 font-semibold">
-                      {request.id}
-                    </td>
+                  <tr key={request.id}>
 
                     <td className="px-5 py-4">
-
                       <p className="font-medium">
                         {request.customerName}
                       </p>
 
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {request.email}
                       </p>
-
-                    </td>
-
-                    <td className="px-5 py-4 text-xs">
-                      {request.programme}
-                    </td>
-
-                    <td className="whitespace-nowrap px-5 py-4 text-xs">
-                      {formatOrderDate(request.submittedAt)}
                     </td>
 
                     <td className="px-5 py-4">
-                      <StatusBadge status={request.status} />
+                      {request.studentNumber}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      {request.submittedAt
+                        ? new Date(
+                            request.submittedAt
+                          ).toLocaleDateString("en-PH")
+                        : "—"}
+                    </td>
+
+                    <td className="px-5 py-4">
+
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${
+                          request.status === "VERIFIED"
+                            ? "bg-green-100 text-green-700"
+                            : request.status === "REJECTED"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {request.status}
+                      </span>
+
                     </td>
 
                     <td className="px-5 py-4">
 
                       <button
                         type="button"
-                        onClick={() =>
-                          setSelectedId(request.id)
-                        }
-                        className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-secondary"
+                        disabled={saving}
+                        onClick={() => {
+                          setSelectedId(request.id);
+                          setRemarks(request.remarks ?? "");
+                          setError("");
+                        }}
+                        className="rounded-lg border px-3 py-2 text-xs"
                       >
-                        <Eye className="size-4" />
                         {request.status === "PENDING"
                           ? "Review"
                           : "View"}
@@ -573,55 +390,124 @@ export default function AdminVerificationPage() {
             </table>
 
           </div>
-        ) : (
-          <div className="p-16 text-center">
-
-            <GraduationCap className="mx-auto size-10 text-muted-foreground" />
-
-            <h3 className="mt-4 font-semibold">
-              No applications found
-            </h3>
-
-            <p className="mt-2 text-sm text-muted-foreground">
-              Try changing your search or filters.
-            </p>
-
-          </div>
         )}
-
-        <div className="border-t p-5 text-xs text-muted-foreground">
-          Showing {filteredRequests.length} of{" "}
-          {requests.length} applications
-        </div>
 
       </section>
 
-      <Sheet
-        open={Boolean(selectedRequest)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedId(null);
-        }}
-      >
+      {selected && (
+        <section className="space-y-5 rounded-xl border bg-background p-6">
 
-        <SheetContent
-          side="right"
-          className="w-full overflow-y-auto p-6 sm:max-w-[620px]"
-        >
+          <div className="flex items-center justify-between">
 
-          <SheetHeader className="mb-6">
-            <SheetTitle>Verification details</SheetTitle>
-          </SheetHeader>
+            <h2 className="text-lg font-semibold">
+              Verification details
+            </h2>
 
-          {selectedRequest && (
-            <ReviewDetails
-              key={selectedRequest.id}
-              request={selectedRequest}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setSelectedId(null)}
+              className="text-sm underline"
+            >
+              Close
+            </button>
+
+          </div>
+
+          <div className="grid gap-4 text-sm md:grid-cols-2">
+
+            <div>
+              <p className="text-muted-foreground">
+                Student name
+              </p>
+              <p className="font-medium">
+                {selected.customerName}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-muted-foreground">
+                Email address
+              </p>
+              <p className="font-medium">
+                {selected.email}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-muted-foreground">
+                Student ID number
+              </p>
+              <p className="font-medium">
+                {selected.studentNumber}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-muted-foreground">
+                Status
+              </p>
+              <p className="font-medium">
+                {selected.status}
+              </p>
+            </div>
+
+          </div>
+
+          <label className="block space-y-2">
+
+            <span className="text-sm font-medium">
+              Administrator remarks
+            </span>
+
+            <textarea
+              value={remarks}
+              maxLength={1000}
+              disabled={
+                saving || selected.status !== "PENDING"
+              }
+              onChange={(event) =>
+                setRemarks(event.target.value)
+              }
+              placeholder="Enter remarks or rejection reason"
+              className="min-h-28 w-full rounded-lg border bg-background p-3 text-sm"
             />
+
+          </label>
+
+          {selected.status === "PENDING" && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Confirm the student's ID against authorized
+                school records before approving.
+              </p>
+
+              <div className="flex flex-wrap gap-3">
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => review("VERIFIED")}
+                  className="rounded-lg bg-green-700 px-5 py-3 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {saving ? "Processing..." : "Approve"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => review("REJECTED")}
+                  className="rounded-lg bg-red-700 px-5 py-3 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  Reject
+                </button>
+
+              </div>
+            </>
           )}
 
-        </SheetContent>
-
-      </Sheet>
+        </section>
+      )}
 
     </div>
   );

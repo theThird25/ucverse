@@ -1,15 +1,11 @@
 
-import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import QuantitySelector from "@/components/products/QuantitySelector";
-
 import { useCart } from "@/hooks/useCart";
-
-import {
-  formatPrice,
-  getProductById,
-} from "@/data/product";
+import { formatStorePrice } from "@/lib/product-adapter";
+import { getSizeStock } from "@/lib/product-stock";
 
 import type { CartItem } from "@/types/cart.types";
 
@@ -21,12 +17,21 @@ export default function CartItemCard({
   item,
 }: CartItemCardProps) {
   const {
-    items,
+    getProduct,
+    loading,
     updateQuantity,
     removeFromCart,
   } = useCart();
 
-  const product = getProductById(item.productId);
+  const product = getProduct(item.productId);
+
+  if (loading) {
+    return (
+      <div className="border-b py-6 text-sm text-muted-foreground">
+        Loading product...
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -37,17 +42,14 @@ export default function CartItemCard({
           </p>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            This product is no longer available.
+            This product could not be loaded.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() =>
-            removeFromCart(
-              item.productId,
-              item.size
-            )
+            removeFromCart(item.productId, item.size)
           }
           className="text-sm font-medium text-red-600"
         >
@@ -57,31 +59,17 @@ export default function CartItemCard({
     );
   }
 
-  // Calculate quantities of the same product
-  // already added in other sizes.
-  const otherQuantity = items
-    .filter(
-      (entry) =>
-        entry.productId === item.productId &&
-        entry.size !== item.size
-    )
-    .reduce(
-      (total, entry) => total + entry.quantity,
-      0
-    );
-
-  const maxQuantity = Math.max(
-    0,
-    product.stock - otherQuantity
+  const maxQuantity = getSizeStock(
+    product,
+    item.size
   );
 
   const lineTotal =
-    product.price * item.quantity;
+    (product.priceCentavos * item.quantity) / 100;
 
   return (
     <article className="grid grid-cols-[100px_minmax(0,1fr)] gap-4 border-b py-6 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
 
-      {/* Product image */}
       <Link
         to={`/shop/${product.id}`}
         className="aspect-[4/5] overflow-hidden rounded-lg bg-secondary"
@@ -94,11 +82,12 @@ export default function CartItemCard({
         />
       </Link>
 
-      {/* Product information */}
       <div className="flex min-w-0 flex-col justify-between">
 
         <div className="flex items-start justify-between gap-3">
+
           <div className="min-w-0">
+
             <p className="mb-1 text-xs capitalize text-muted-foreground">
               {product.category}
             </p>
@@ -115,14 +104,14 @@ export default function CartItemCard({
             </p>
 
             <p className="mt-2 text-sm font-medium">
-              {formatPrice(product.price)}
+              {formatStorePrice(product.price)}
             </p>
+
           </div>
 
-          {/* Remove product */}
           <button
             type="button"
-            aria-label={`Remove ${product.name}, size ${item.size}`}
+            aria-label={`Remove ${product.name}`}
             onClick={() =>
               removeFromCart(
                 item.productId,
@@ -133,15 +122,17 @@ export default function CartItemCard({
           >
             <Trash2 size={18} />
           </button>
+
         </div>
 
-        {/* Stock status */}
         {maxQuantity < item.quantity ? (
           <p
             role="alert"
             className="mt-3 text-xs font-medium text-red-600"
           >
-            Selected quantity is no longer available.
+            {maxQuantity === 0
+              ? "Out of stock"
+              : `Only ${maxQuantity} available`}
           </p>
         ) : maxQuantity === item.quantity ? (
           <p className="mt-3 text-xs text-amber-700">
@@ -153,8 +144,8 @@ export default function CartItemCard({
           </p>
         )}
 
-        {/* Quantity and line total */}
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+
           <QuantitySelector
             quantity={item.quantity}
             max={maxQuantity}
@@ -169,16 +160,21 @@ export default function CartItemCard({
           />
 
           <div className="text-right">
+
             <p className="text-xs text-muted-foreground">
               Item total
             </p>
 
             <p className="mt-1 text-base font-semibold tabular-nums sm:text-lg">
-              {formatPrice(lineTotal)}
+              {formatStorePrice(lineTotal)}
             </p>
+
           </div>
+
         </div>
+
       </div>
+
     </article>
   );
 }

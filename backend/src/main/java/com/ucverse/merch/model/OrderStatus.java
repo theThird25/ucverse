@@ -1,13 +1,25 @@
-
 package com.ucverse.merch.model;
 
 public enum OrderStatus {
 
     PENDING,
-    PROCESSING,
+
+    CONFIRMED,
+
+    PREPARING,
+
     READY_FOR_PICKUP,
-    OUT_FOR_DELIVERY,
+
+    SHIPPED,
+
     COMPLETED,
-    CANCELLED
+
+    CANCELLED,
+
+    // Legacy statuses for existing Firestore orders.
+
+    PROCESSING,
+
+    OUT_FOR_DELIVERY
 
 }

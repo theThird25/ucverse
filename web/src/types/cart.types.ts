@@ -1,5 +1,5 @@
 
-import type { Product } from "@/data/product";
+import type { StoreProduct } from "@/types/storefront.types";
 
 export interface CartItem {
   productId: string;
@@ -9,12 +9,15 @@ export interface CartItem {
 
 export interface CartContextType {
   items: CartItem[];
-
   cartCount: number;
   subtotal: number;
+  loading: boolean;
+  hasUnavailableItems: boolean;
+
+  getProduct: (id: string) => StoreProduct | undefined;
 
   addToCart: (
-    product: Product,
+    product: StoreProduct,
     size: string,
     quantity: number
   ) => boolean;

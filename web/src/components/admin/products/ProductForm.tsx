@@ -1,27 +1,28 @@
 
-import {
-  useState,
-  type FormEvent,
-} from "react";
+import { ImagePlus, Save } from "lucide-react";
+import { useState, type FormEvent } from "react";
+
+import type {
+  StoreCategory,
+  StoreProduct,
+} from "@/types/storefront.types";
+
+import type {
+  AdminProductRequest,
+} from "@/services/admin-product.service";
 
 import {
-  ImagePlus,
-  Save,
-  X,
-} from "lucide-react";
-
-import {
-  categories,
-  createProduct,
-  updateProduct,
-  type Product,
-  type Category,
-} from "@/data/product";
+  merchandiseImages,
+} from "@/data/merchandise-images";
 
 interface ProductFormProps {
-  product?: Product;
+  product?: StoreProduct;
+  categories: StoreCategory[];
   onClose: () => void;
   onSaved: () => void;
+  onSubmit: (
+    data: AdminProductRequest
+  ) => Promise<unknown>;
 }
 
 const inputClass =
@@ -32,24 +33,23 @@ const labelClass =
 
 export default function ProductForm({
   product,
+  categories,
   onClose,
   onSaved,
+  onSubmit,
 }: ProductFormProps) {
   const [name, setName] = useState(
     product?.name ?? ""
   );
 
-  const [category, setCategory] =
-    useState<Category>(
-      product?.category ?? "apparel"
-    );
+  const [category, setCategory] = useState(
+    product?.category ??
+      categories.find(c => c.isActive)?.id ??
+      ""
+  );
 
   const [price, setPrice] = useState(
     product ? String(product.price) : ""
-  );
-
-  const [stock, setStock] = useState(
-    String(product?.stock ?? 0)
   );
 
   const [description, setDescription] =
@@ -59,171 +59,136 @@ export default function ProductForm({
     product?.image ?? ""
   );
 
+  const [sizes, setSizes] = useState(
+    product?.sizes.join(", ") ??
+      (category === "apparel"
+        ? "S, M, L, XL"
+        : "One Size")
+  );
+
   const [isActive, setIsActive] = useState(
     product?.isActive ?? true
   );
 
-  const [isFeatured, setIsFeatured] =
-    useState(product?.isFeatured ?? false);
-
-  const [sizes, setSizes] = useState(
-    product?.sizes?.join(", ") ??
-      (product &&
-      product.category !== "apparel"
-        ? "One size"
-        : "XS, S, M, L, XL, XXL")
+  const [isFeatured, setIsFeatured] = useState(
+    product?.isFeatured ?? false
   );
 
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [imageLoading, setImageLoading] =
-    useState(false);
 
-  function handleImageUpload(file?: File) {
-    if (!file) return;
+  function handleCategoryChange(value: string) {
+    setCategory(value);
 
-    setError("");
-
-    const supportedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
-
-    if (!supportedTypes.includes(file.type)) {
-      setError(
-        "Please select a JPG, PNG or WebP image."
+    if (!product) {
+      setSizes(
+        value === "apparel"
+          ? "S, M, L, XL"
+          : "One Size"
       );
-      return;
     }
-
-    if (file.size > 1024 * 1024) {
-      setError(
-        "For this frontend preview, images must be 1 MB or smaller."
-      );
-      return;
-    }
-
-    setImageLoading(true);
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImage(reader.result);
-      }
-
-      setImageLoading(false);
-    };
-
-    reader.onerror = () => {
-      setError("Unable to read the image.");
-      setImageLoading(false);
-    };
-
-    reader.readAsDataURL(file);
   }
 
-  function handleCategoryChange(
-    nextCategory: Category
-  ) {
-    setCategory(nextCategory);
-
-    setSizes(
-      nextCategory === "apparel"
-        ? "XS, S, M, L, XL, XXL"
-        : "One size"
-    );
-  }
-
-  function handleSubmit(
+  async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
 
+    if (saving) return;
+
     setError("");
 
-    const parsedPrice = Number(price);
-    const parsedStock = Number(stock);
+    const priceCentavos = Math.round(
+      Number(price) * 100
+    );
 
-    const parsedSizes = [
-      ...new Set(
-        sizes
-          .split(",")
-          .map((size) => size.trim())
-          .filter(Boolean)
-      ),
-    ];
+    const parsedSizes = product
+      ? product.sizes
+      : [
+          ...new Set(
+            sizes
+              .split(",")
+              .map(size => size.trim())
+              .filter(Boolean)
+          ),
+        ];
 
-    if (
-      !name.trim() ||
-      !description.trim()
-    ) {
+    if (!name.trim() || !description.trim()) {
       setError(
         "Product name and description are required."
       );
       return;
     }
 
+    if (!category) {
+      setError("Select a product category.");
+      return;
+    }
+
     if (
-      !Number.isFinite(parsedPrice) ||
-      parsedPrice <= 0
+      !/^\d+(\.\d{1,2})?$/.test(price.trim()) ||
+      !Number.isSafeInteger(priceCentavos) ||
+      priceCentavos < 1 ||
+      priceCentavos > 100000000
     ) {
       setError("Enter a valid product price.");
       return;
     }
 
-    if (
-      !product &&
-      (
-        !Number.isSafeInteger(parsedStock) ||
-        parsedStock < 0
-      )
-    ) {
+    const validImage =
+      /^\/images\/products\/[a-zA-Z0-9._-]+$/.test(
+        image.trim()
+      ) ||
+      /^https:\/\/\S+$/.test(image.trim());
+
+    if (!validImage) {
       setError(
-        "Stock must be a non-negative whole number."
+        "Select a merchandise image or enter a valid HTTPS image URL."
       );
       return;
     }
 
-    if (!image) {
-      setError("Please provide a product image.");
+    if (
+      parsedSizes.length === 0 ||
+      parsedSizes.length > 20 ||
+      parsedSizes.some(size => size.length > 30)
+    ) {
+      setError("Provide between 1 and 20 valid sizes.");
       return;
     }
 
-    if (parsedSizes.length === 0) {
-      setError("Provide at least one size.");
-      return;
-    }
+    const images = [
+      ...new Set([
+        image.trim(),
+        ...(product?.images ?? []),
+      ]),
+    ].slice(0, 10);
 
-    const data = {
+    const data: AdminProductRequest = {
       name: name.trim(),
-      category,
-      price: parsedPrice,
       description: description.trim(),
-      image,
-      images: [image],
+      category,
+      priceCentavos,
+      image: image.trim(),
+      images,
       sizes: parsedSizes,
       isActive,
       isFeatured,
     };
 
-    try {
-      if (product) {
-        updateProduct(product.id, data);
-      } else {
-        createProduct({
-          ...data,
-          stock: parsedStock,
-        });
-      }
+    setSaving(true);
 
+    try {
+      await onSubmit(data);
       onSaved();
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to save the product."
+          : "Unable to save product."
       );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -232,350 +197,266 @@ export default function ProductForm({
       onSubmit={handleSubmit}
       className="space-y-6"
     >
-      {/* Product image */}
       <section>
-
         <h3 className="mb-4 text-sm font-semibold">
           Product image
         </h3>
 
         <div className="flex flex-col gap-4 sm:flex-row">
-
-          <div className="relative flex aspect-[4/5] w-36 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-secondary">
-
+          <div className="flex aspect-[4/5] w-36 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-secondary">
             {image ? (
-              <>
-                <img
-                  src={image}
-                  alt="Product preview"
-                  className="size-full object-cover"
-                />
-
-                <button
-                  type="button"
-                  aria-label="Remove product image"
-                  onClick={() => setImage("")}
-                  className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-white text-black shadow"
-                >
-                  <X className="size-4" />
-                </button>
-              </>
+              <img
+                src={image}
+                alt="Product preview"
+                className="size-full object-contain"
+              />
             ) : (
               <ImagePlus className="size-8 text-muted-foreground" />
             )}
-
           </div>
 
-          <div className="flex-1">
-
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-5 text-center hover:bg-secondary/50">
-
-              <ImagePlus className="size-6" />
-
-              <span className="text-sm font-medium">
-                {imageLoading
-                  ? "Reading image..."
-                  : "Upload product image"}
-              </span>
-
-              <span className="text-xs text-muted-foreground">
-                JPG, PNG or WebP. Maximum 1 MB.
-              </span>
-
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={imageLoading}
-                className="sr-only"
-                onChange={(event) =>
-                  handleImageUpload(
-                    event.target.files?.[0]
-                  )
-                }
-              />
-
+          <div className="flex-1 space-y-3">
+            <label className={labelClass}>
+              Merchandise image
             </label>
-
-            <label className="mt-4 block">
-
-              <span className={labelClass}>
-                Or enter image path
-              </span>
-
-              <input
-                value={
-                  image.startsWith("data:")
-                    ? ""
-                    : image
-                }
-                onChange={(event) =>
-                  setImage(event.target.value)
-                }
-                placeholder="/images/products/tee.svg"
-                className={inputClass}
-              />
-
-            </label>
-
-          </div>
-
-        </div>
-
-      </section>
-
-      {/* Product information */}
-      <section className="space-y-5 border-t pt-6">
-
-        <h3 className="text-sm font-semibold">
-          Product information
-        </h3>
-
-        <label className="block">
-
-          <span className={labelClass}>
-            Product name
-          </span>
-
-          <input
-            required
-            maxLength={120}
-            value={name}
-            onChange={(event) =>
-              setName(event.target.value)
-            }
-            placeholder="Enter product name"
-            className={inputClass}
-          />
-
-        </label>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-
-          <label className="block">
-
-            <span className={labelClass}>
-              Category
-            </span>
 
             <select
-              value={category}
-              onChange={(event) =>
-                handleCategoryChange(
-                  event.target.value as Category
+              value={
+                merchandiseImages.some(
+                  item => item.path === image
                 )
+                  ? image
+                  : ""
+              }
+              onChange={event =>
+                setImage(event.target.value)
               }
               className={inputClass}
             >
+              <option value="">
+                Select merchandise
+              </option>
 
-              {categories.map((item) => (
+              {merchandiseImages.map(item => (
                 <option
                   key={item.id}
-                  value={item.id}
+                  value={item.path}
                 >
                   {item.name}
                 </option>
               ))}
-
             </select>
 
-          </label>
-
-          <label className="block">
-
-            <span className={labelClass}>
-              Price (PHP)
-            </span>
-
             <input
-              required
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={price}
-              onChange={(event) =>
-                setPrice(event.target.value)
+              value={image}
+              onChange={event =>
+                setImage(event.target.value)
               }
-              placeholder="0.00"
+              placeholder="Image path or HTTPS URL"
               className={inputClass}
+              maxLength={2048}
+              required
             />
 
-          </label>
-
-        </div>
-
-        <label className="block">
-
-          <span className={labelClass}>
-            Description
-          </span>
-
-          <textarea
-            required
-            rows={5}
-            maxLength={2000}
-            value={description}
-            onChange={(event) =>
-              setDescription(event.target.value)
-            }
-            placeholder="Describe the product..."
-            className="w-full resize-y rounded-lg border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-foreground/20"
-          />
-
-        </label>
-
-        <label className="block">
-
-          <span className={labelClass}>
-            Available sizes
-          </span>
-
-          <input
-            required
-            value={sizes}
-            onChange={(event) =>
-              setSizes(event.target.value)
-            }
-            className={inputClass}
-          />
-
-          <span className="mt-2 block text-xs text-muted-foreground">
-            Separate sizes using commas.
-          </span>
-
-        </label>
-
-        {!product ? (
-          <label className="block">
-
-            <span className={labelClass}>
-              Initial stock
-            </span>
-
-            <input
-              required
-              type="number"
-              min="0"
-              step="1"
-              value={stock}
-              onChange={(event) =>
-                setStock(event.target.value)
-              }
-              className={inputClass}
-            />
-
-          </label>
-        ) : (
-          <div className="rounded-lg bg-secondary p-4">
-
-            <p className="text-sm font-medium">
-              Current stock: {product.stock} units
+            <p className="text-xs text-muted-foreground">
+              Select an existing merchandise image
+              or enter an HTTPS image URL.
             </p>
-
-            <p className="mt-2 text-xs text-muted-foreground">
-              Use Inventory Management to adjust
-              stock and record the adjustment reason.
-            </p>
-
           </div>
-        )}
-
+        </div>
       </section>
 
-      {/* Product visibility */}
-      <section className="space-y-4 border-t pt-6">
-
+      <section className="space-y-4">
         <h3 className="text-sm font-semibold">
-          Visibility
+          Product information
         </h3>
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4">
+        <div>
+          <label className={labelClass}>
+            Product name
+          </label>
 
+          <input
+            value={name}
+            onChange={event =>
+              setName(event.target.value)
+            }
+            className={inputClass}
+            maxLength={150}
+            required
+          />
+        </div>
+
+        <div>
+          <label className={labelClass}>
+            Category
+          </label>
+
+          <select
+            value={category}
+            onChange={event =>
+              handleCategoryChange(event.target.value)
+            }
+            className={inputClass}
+            required
+          >
+            <option value="">Select category</option>
+
+            {categories
+              .filter(
+                item =>
+                  item.isActive ||
+                  item.id === product?.category
+              )
+              .map(item => (
+                <option
+                  key={item.id}
+                  value={item.id}
+                  disabled={!item.isActive}
+                >
+                  {item.name}
+                </option>
+              ))}
+          </select>
+        </div>
+
+        <div>
+          <label className={labelClass}>
+            Price (PHP)
+          </label>
+
+          <input
+            type="number"
+            min="0.01"
+            max="1000000"
+            step="0.01"
+            value={price}
+            onChange={event =>
+              setPrice(event.target.value)
+            }
+            className={inputClass}
+            required
+          />
+        </div>
+
+        <div>
+          <label className={labelClass}>
+            Description
+          </label>
+
+          <textarea
+            value={description}
+            onChange={event =>
+              setDescription(event.target.value)
+            }
+            rows={4}
+            maxLength={5000}
+            className="w-full rounded-lg border bg-background p-3 text-sm"
+            required
+          />
+        </div>
+
+        <div>
+          <label className={labelClass}>
+            Available sizes
+          </label>
+
+          <input
+            value={sizes}
+            onChange={event =>
+              setSizes(event.target.value)
+            }
+            disabled={Boolean(product)}
+            className={`${inputClass} disabled:opacity-60`}
+            placeholder="S, M, L, XL"
+            required
+          />
+
+          <p className="mt-2 text-xs text-muted-foreground">
+            {product
+              ? "Existing product sizes cannot be modified."
+              : "Separate each size with a comma."}
+          </p>
+        </div>
+
+        <div className="rounded-lg border bg-secondary/30 p-4">
+          <p className="text-sm font-medium">
+            Inventory
+          </p>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            {product
+              ? `Current stock: ${product.stock} units.`
+              : "New products start with zero stock."}
+          </p>
+
+          <p className="mt-1 text-xs text-muted-foreground">
+            Manage stock quantities in Inventory Management.
+          </p>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t pt-5">
+        <h3 className="text-sm font-semibold">
+          Storefront visibility
+        </h3>
+
+        <label className="flex items-center gap-3 text-sm">
           <input
             type="checkbox"
             checked={isActive}
-            onChange={(event) =>
+            onChange={event =>
               setIsActive(event.target.checked)
             }
-            className="mt-1 size-4 accent-black"
           />
-
-          <div>
-
-            <p className="text-sm font-medium">
-              Active product
-            </p>
-
-            <p className="mt-1 text-xs text-muted-foreground">
-              Display this product in the customer
-              storefront.
-            </p>
-
-          </div>
-
+          Active product
         </label>
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4">
-
+        <label className="flex items-center gap-3 text-sm">
           <input
             type="checkbox"
             checked={isFeatured}
-            onChange={(event) =>
+            onChange={event =>
               setIsFeatured(event.target.checked)
             }
-            className="mt-1 size-4 accent-black"
           />
-
-          <div>
-
-            <p className="text-sm font-medium">
-              Featured product
-            </p>
-
-            <p className="mt-1 text-xs text-muted-foreground">
-              Include this product in the featured
-              merchandise selection.
-            </p>
-
-          </div>
-
+          Featured product
         </label>
-
       </section>
 
       {error && (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
         >
           {error}
         </p>
       )}
 
-      {/* Actions */}
       <div className="flex justify-end gap-3 border-t pt-5">
-
         <button
           type="button"
+          disabled={saving}
           onClick={onClose}
-          className="h-11 rounded-lg border px-5 text-sm font-medium hover:bg-secondary"
+          className="rounded-lg border px-5 py-3 text-sm disabled:opacity-50"
         >
           Cancel
         </button>
 
         <button
           type="submit"
-          disabled={imageLoading}
-          className="inline-flex h-11 items-center gap-2 rounded-lg bg-foreground px-5 text-sm font-medium text-background hover:opacity-85 disabled:opacity-50"
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-3 text-sm font-medium text-background disabled:opacity-50"
         >
           <Save className="size-4" />
 
-          {product
-            ? "Save changes"
-            : "Create product"}
+          {saving
+            ? "Saving..."
+            : product
+              ? "Save changes"
+              : "Create product"}
         </button>
-
       </div>
-
     </form>
   );
 }

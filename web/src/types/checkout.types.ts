@@ -1,4 +1,3 @@
-
 export type FulfillmentMethod =
   | "PICKUP"
   | "DELIVERY";
@@ -14,10 +13,20 @@ export interface CheckoutContactInformation {
 }
 
 export interface DeliveryAddress {
-  streetAddress: string;
-  barangay: string;
-  city: string;
+  regionCode?: string;
+  regionName?: string;
+
+  provinceCode?: string;
   province: string;
+
+  cityCode?: string;
+  city: string;
+
+  barangayCode?: string;
+  barangay: string;
+
+  streetAddress: string;
+  landmark?: string;
   zipCode: string;
 }
 

@@ -9,15 +9,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -31,205 +29,172 @@ import jakarta.servlet.http.HttpServletResponse;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    @Bean
-    SecurityFilterChain securityFilterChain(
-            HttpSecurity http,
-            FirebaseAuth firebaseAuth
-    ) throws Exception {
+        @Bean
+        SecurityFilterChain securityFilterChain(
+                        HttpSecurity http,
+                        FirebaseAuth firebaseAuth) throws Exception {
 
-        return http
+                return http
 
-                .csrf(csrf -> csrf.disable())
+                                .csrf(csrf -> csrf.disable())
 
-                .cors(Customizer.withDefaults())
+                                .cors(Customizer.withDefaults())
 
-                .formLogin(form -> form.disable())
+                                .formLogin(form -> form.disable())
 
-                .httpBasic(basic -> basic.disable())
+                                .httpBasic(basic -> basic.disable())
 
-                .logout(logout -> logout.disable())
+                                .logout(logout -> logout.disable())
 
-                .requestCache(cache -> cache.disable())
+                                .requestCache(cache -> cache.disable())
 
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
-                        )
-                )
+                                .sessionManagement(session -> session.sessionCreationPolicy(
+                                                SessionCreationPolicy.STATELESS))
 
-                .authorizeHttpRequests(auth -> auth
+                                .authorizeHttpRequests(auth -> auth
 
-                        // Health monitoring
+                                                // Health monitoring
 
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/actuator/health"
-                        )
-                        .permitAll()
+                                                .requestMatchers(
+                                                                HttpMethod.GET,
+                                                                "/actuator/health")
+                                                .permitAll()
 
-                        // Public product catalogue
+                                                // Public product catalogue
 
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/v1/products",
-                                "/api/v1/products/**",
-                                "/api/v1/categories",
-                                "/api/v1/categories/**"
-                        )
-                        .permitAll()
+                                                .requestMatchers(
+                                                                HttpMethod.GET,
+                                                                "/api/v1/products",
+                                                                "/api/v1/products/**",
+                                                                "/api/v1/categories",
+                                                                "/api/v1/categories/**",
+                                                                "/api/v1/psgc/**")
+                                                .permitAll()
 
-                        // Administrator endpoints
+                                                // Administrator endpoints
 
-                        .requestMatchers(
-                                "/api/v1/admin",
-                                "/api/v1/admin/**"
-                        )
-                        .hasRole("ADMIN")
+                                                .requestMatchers(
+                                                                "/api/v1/admin",
+                                                                "/api/v1/admin/**")
+                                                .hasRole("ADMIN")
 
-                        // Customer profile endpoints
+                                                // Customer profile endpoints
 
-                        .requestMatchers(
-                                "/api/v1/customers",
-                                "/api/v1/customers/**"
-                        )
-                        .hasRole("CUSTOMER")
+                                                .requestMatchers(
+                                                                "/api/v1/customers",
+                                                                "/api/v1/customers/**")
+                                                .hasRole("CUSTOMER")
 
-                        // Shopping cart endpoints
+                                                // Shopping cart endpoints
 
-                        .requestMatchers(
-                                "/api/v1/cart",
-                                "/api/v1/cart/**"
-                        )
-                        .hasRole("CUSTOMER")
+                                                .requestMatchers(
+                                                                "/api/v1/cart",
+                                                                "/api/v1/cart/**")
+                                                .hasRole("CUSTOMER")
 
-                        // Order management endpoints
+                                                // Order management endpoints
 
-                        .requestMatchers(
-                                "/api/v1/orders",
-                                "/api/v1/orders/**"
-                        )
-                        .hasRole("CUSTOMER")
+                                                .requestMatchers(
+                                                                "/api/v1/orders",
+                                                                "/api/v1/orders/**")
+                                                .hasRole("CUSTOMER")
 
-                        // Authentication endpoints
+                                                // Authentication endpoints
 
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/v1/auth/me"
-                        )
-                        .authenticated()
+                                                .requestMatchers(
+                                                                HttpMethod.GET,
+                                                                "/api/v1/auth/me")
+                                                .authenticated()
 
-                        // Deny routes not explicitly allowed
+                                                // Deny routes not explicitly allowed
 
-                        .anyRequest()
-                        .denyAll()
-                )
+                                                .anyRequest()
+                                                .denyAll())
 
-                .addFilterBefore(
-                        new FirebaseTokenFilter(firebaseAuth),
-                        UsernamePasswordAuthenticationFilter.class
-                )
+                                .addFilterBefore(
+                                                new FirebaseTokenFilter(firebaseAuth),
+                                                UsernamePasswordAuthenticationFilter.class)
 
-                .exceptionHandling(errors -> errors
+                                .exceptionHandling(errors -> errors
 
-                        .authenticationEntryPoint(
-                                (request, response, exception) ->
-                                        writeError(
-                                                response,
-                                                401,
-                                                "UNAUTHENTICATED",
-                                                "Sign in to continue."
-                                        )
-                        )
+                                                .authenticationEntryPoint(
+                                                                (request, response, exception) -> writeError(
+                                                                                response,
+                                                                                401,
+                                                                                "UNAUTHENTICATED",
+                                                                                "Sign in to continue."))
 
-                        .accessDeniedHandler(
-                                (request, response, exception) ->
-                                        writeError(
-                                                response,
-                                                403,
-                                                "FORBIDDEN",
-                                                "You do not have access to this resource."
-                                        )
-                        )
-                )
+                                                .accessDeniedHandler(
+                                                                (request, response, exception) -> writeError(
+                                                                                response,
+                                                                                403,
+                                                                                "FORBIDDEN",
+                                                                                "You do not have access to this resource.")))
 
-                .build();
-    }
-
-    @Bean
-    CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors-origins}")
-            String[] origins
-    ) {
-
-        CorsConfiguration config =
-                new CorsConfiguration();
-
-        config.setAllowedOrigins(
-                Arrays.stream(origins)
-                        .map(String::trim)
-                        .filter(origin -> !origin.isEmpty())
-                        .toList()
-        );
-
-        config.setAllowedMethods(
-                List.of(
-                        "GET",
-                        "POST",
-                        "PUT",
-                        "PATCH",
-                        "DELETE",
-                        "OPTIONS"
-                )
-        );
-
-        config.setAllowedHeaders(
-                List.of(
-                        "Authorization",
-                        "Content-Type",
-                        "X-Client-Platform"
-                )
-        );
-
-        config.setAllowCredentials(false);
-
-        config.setMaxAge(3600L);
-
-        UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
-
-        source.registerCorsConfiguration(
-                "/api/**",
-                config
-        );
-
-        return source;
-    }
-
-    private static void writeError(
-            HttpServletResponse response,
-            int status,
-            String code,
-            String message
-    ) throws IOException {
-
-        response.setStatus(status);
-
-        response.setContentType(
-                "application/json;charset=UTF-8"
-        );
-
-        if (status == 401) {
-
-            response.setHeader(
-                    "WWW-Authenticate",
-                    "Bearer"
-            );
+                                .build();
         }
 
-        response.getWriter().write(
-                "{\"code\":\"" + code
-                        + "\",\"message\":\""
-                        + message + "\"}"
-        );
-    }
+        @Bean
+        CorsConfigurationSource corsConfigurationSource(
+                        @Value("${app.cors-origins}") String[] origins) {
+
+                CorsConfiguration config = new CorsConfiguration();
+
+                config.setAllowedOrigins(
+                                Arrays.stream(origins)
+                                                .map(String::trim)
+                                                .filter(origin -> !origin.isEmpty())
+                                                .toList());
+
+                config.setAllowedMethods(
+                                List.of(
+                                                "GET",
+                                                "POST",
+                                                "PUT",
+                                                "PATCH",
+                                                "DELETE",
+                                                "OPTIONS"));
+
+                config.setAllowedHeaders(
+                                List.of(
+                                                "Authorization",
+                                                "Content-Type",
+                                                "X-Client-Platform"));
+
+                config.setAllowCredentials(false);
+
+                config.setMaxAge(3600L);
+
+                UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+
+                source.registerCorsConfiguration(
+                                "/api/**",
+                                config);
+
+                return source;
+        }
+
+        private static void writeError(
+                        HttpServletResponse response,
+                        int status,
+                        String code,
+                        String message) throws IOException {
+
+                response.setStatus(status);
+
+                response.setContentType(
+                                "application/json;charset=UTF-8");
+
+                if (status == 401) {
+
+                        response.setHeader(
+                                        "WWW-Authenticate",
+                                        "Bearer");
+                }
+
+                response.getWriter().write(
+                                "{\"code\":\"" + code
+                                                + "\",\"message\":\""
+                                                + message + "\"}");
+        }
 }

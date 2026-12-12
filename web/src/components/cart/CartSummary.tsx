@@ -9,49 +9,24 @@ import {
 } from "lucide-react";
 
 import { useCart } from "@/hooks/useCart";
-
-import {
-  formatPrice,
-  getProductById,
-} from "@/data/product";
+import { formatStorePrice } from "@/lib/product-adapter";
 
 export default function CartSummary() {
   const {
-    items,
     cartCount,
     subtotal,
+    loading,
+    hasUnavailableItems,
   } = useCart();
 
-  const hasUnavailableItems = items.some(
-    (item) => {
-      const product = getProductById(
-        item.productId
-      );
-
-      if (!product) return true;
-
-      const totalQuantity = items
-        .filter(
-          (entry) =>
-            entry.productId === item.productId
-        )
-        .reduce(
-          (total, entry) =>
-            total + entry.quantity,
-          0
-        );
-
-      return totalQuantity > product.stock;
-    }
-  );
-
   const canCheckout =
-    cartCount > 0 && !hasUnavailableItems;
+    cartCount > 0 &&
+    !loading &&
+    !hasUnavailableItems;
 
   return (
     <aside className="h-fit space-y-4 lg:sticky lg:top-28">
 
-      {/* Order summary */}
       <div className="rounded-xl border bg-secondary/50 p-6 sm:p-8">
 
         <h2 className="text-2xl font-bold tracking-tight">
@@ -80,51 +55,62 @@ export default function CartSummary() {
             </span>
 
             <span className="font-medium tabular-nums">
-              {formatPrice(subtotal)}
+              {loading
+                ? "Loading..."
+                : formatStorePrice(subtotal)}
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="text-muted-foreground">
-              Delivery
+              Delivery fee
             </span>
 
-            <span className="text-right text-xs">
-              Calculated at checkout
+            <span className="font-medium">
+              {formatStorePrice(0)}
             </span>
           </div>
+
         </div>
 
         <div className="my-6 border-t" />
 
-        {/* Subtotal */}
         <div className="flex items-center justify-between gap-4">
+
           <span className="text-lg font-semibold">
-            Subtotal
+            Total
           </span>
 
           <span className="text-2xl font-bold tracking-tight tabular-nums">
-            {formatPrice(subtotal)}
+            {loading
+              ? "Loading..."
+              : formatStorePrice(subtotal)}
           </span>
+
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          Final charges depend on your selected
-          fulfilment method at checkout.
+          No additional delivery fees.
+          Delivery is available only to verified UC students.
         </p>
 
-        {hasUnavailableItems && (
+        {loading && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            Checking product availability...
+          </p>
+        )}
+
+        {!loading && hasUnavailableItems && (
           <p
             role="alert"
             className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-700"
           >
-            Please remove unavailable products
-            or adjust their quantities before
-            proceeding.
+            Product availability could not be confirmed.
+            Check your connection or adjust unavailable
+            items before proceeding.
           </p>
         )}
 
-        {/* Checkout button */}
         {canCheckout ? (
           <Link
             to="/checkout"
@@ -145,49 +131,62 @@ export default function CartSummary() {
         )}
 
         <div className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+
           <ShieldCheck size={16} />
+
           <span>
-            Checkout requires account verification
+            Checkout requires a verified email address.
           </span>
+
         </div>
+
       </div>
 
-      {/* Fulfilment information */}
       <div className="space-y-5 rounded-xl border p-6">
 
         <div className="flex items-start gap-4">
+
           <Store className="mt-0.5 size-5 shrink-0" />
 
           <div>
+
             <p className="text-sm font-semibold">
               Campus pickup
             </p>
 
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Available to all verified customers.
               Collect your order at the designated
               campus pickup location.
             </p>
+
           </div>
+
         </div>
 
         <div className="border-t" />
 
         <div className="flex items-start gap-4">
+
           <Truck className="mt-0.5 size-5 shrink-0" />
 
           <div>
+
             <p className="text-sm font-semibold">
               Delivery
             </p>
 
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Available to verified UC students,
-              subject to delivery eligibility.
+              Available exclusively to verified
+              UC students. Online payment is required.
             </p>
+
           </div>
+
         </div>
 
       </div>
+
     </aside>
   );
 }

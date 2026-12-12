@@ -1,12 +1,13 @@
-
 export type PaymentProvider =
   | "CASH"
   | "GCASH"
-  | "MAYA";
+  | "MAYA"
+  | "CARD";
 
 export type OnlinePaymentProvider =
   | "GCASH"
-  | "MAYA";
+  | "MAYA"
+  | "CARD";
 
 export type PaymentOutcome =
   | "SUCCESS"
@@ -22,46 +23,28 @@ export type PaymentOperation =
   | "REFUND";
 
 export interface SimulatePaymentRequest {
-
   requestId: string;
-
   provider: OnlinePaymentProvider;
-
   outcome: PaymentOutcome;
 }
 
 export interface PaymentActionRequest {
-
   requestId: string;
-
   remarks?: string;
 }
 
 export interface PaymentTransaction {
-
   id: string;
-
   reference: string;
-
   orderId: string;
-
   customerId: string;
-
   provider: PaymentProvider;
-
   operation: PaymentOperation;
-
   status: PaymentTransactionStatus;
-
   amountCentavos: number;
-
   amount: number;
-
   simulated: boolean;
-
   remarks: string;
-
   performedBy: string;
-
   createdAt: string;
 }

@@ -1,0 +1,50 @@
+import {
+    getApp,
+    getApps,
+    initializeApp,
+} from "firebase/app";
+
+import {
+    getAuth,
+    getReactNativePersistence,
+    initializeAuth,
+} from "firebase/auth";
+
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import {
+    FIREBASE_CONFIG,
+} from "@/lib/config";
+
+const app =
+  getApps().length > 0
+    ? getApp()
+    : initializeApp(FIREBASE_CONFIG);
+
+function createAuth() {
+  try {
+    return initializeAuth(app, {
+      persistence:
+        getReactNativePersistence(
+          AsyncStorage
+        ),
+    });
+  } catch (error) {
+    const firebaseError = error as {
+      code?: string;
+    };
+
+    if (
+      firebaseError.code ===
+      "auth/already-initialized"
+    ) {
+      return getAuth(app);
+    }
+
+    throw error;
+  }
+}
+
+export const auth = createAuth();
+
+export default app;

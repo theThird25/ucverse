@@ -1,16 +1,14 @@
-
-import { NavLink, Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
 import {
-  LayoutDashboard,
-  Shirt,
-  Warehouse,
-  Package,
-  Users,
-  BadgeCheck,
-  ChartNoAxesCombined,
-  Settings,
   ArrowUpRight,
+  BadgeCheck,
+  LayoutDashboard,
+  Package,
+  Shirt,
+  Tags,
+  Users,
+  Warehouse,
 } from "lucide-react";
 
 const navigationGroups = [
@@ -31,6 +29,11 @@ const navigationGroups = [
         label: "Products",
         path: "/admin/products",
         icon: Shirt,
+      },
+      {
+        label: "Categories",
+        path: "/admin/categories",
+        icon: Tags,
       },
       {
         label: "Inventory",
@@ -59,21 +62,6 @@ const navigationGroups = [
       },
     ],
   },
-  {
-    label: "Administration",
-    items: [
-      {
-        label: "Reports",
-        path: "/admin/reports",
-        icon: ChartNoAxesCombined,
-      },
-      {
-        label: "Settings",
-        path: "/admin/settings",
-        icon: Settings,
-      },
-    ],
-  },
 ];
 
 interface AdminSidebarProps {
@@ -86,7 +74,6 @@ export default function AdminSidebar({
   return (
     <div className="flex h-full flex-col">
 
-      {/* Workspace identity */}
       <div className="mb-8 flex items-center gap-3">
 
         <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-foreground text-lg font-black text-background">
@@ -105,7 +92,6 @@ export default function AdminSidebar({
 
       </div>
 
-      {/* Navigation */}
       <nav
         aria-label="Admin navigation"
         className="space-y-7"
@@ -139,6 +125,7 @@ export default function AdminSidebar({
                     <Icon className="size-[18px] shrink-0" />
 
                     <span>{item.label}</span>
+
                   </NavLink>
                 );
               })}
@@ -150,7 +137,6 @@ export default function AdminSidebar({
 
       </nav>
 
-      {/* Storefront link */}
       <div className="mt-auto pt-10">
 
         <div className="border-t pt-5">
@@ -161,6 +147,7 @@ export default function AdminSidebar({
             className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-secondary"
           >
             <ArrowUpRight className="size-4" />
+
             View storefront
           </Link>
 

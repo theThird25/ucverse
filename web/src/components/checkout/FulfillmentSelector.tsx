@@ -1,33 +1,23 @@
-
 import {
+  CircleCheck,
+  LockKeyhole,
   Store,
   Truck,
-  LockKeyhole,
-  CircleCheck,
 } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import DeliveryAddressForm from "./DeliveryAddressForm";
 
 import type {
-  FulfillmentMethod,
   DeliveryAddress,
+  FulfillmentMethod,
 } from "@/types/checkout.types";
 
 interface FulfillmentSelectorProps {
   value: FulfillmentMethod;
-
   canDeliver: boolean;
-
   address: DeliveryAddress;
-
-  onChange: (
-    method: FulfillmentMethod
-  ) => void;
-
-  onAddressChange: (
-    address: DeliveryAddress
-  ) => void;
+  onChange: (method: FulfillmentMethod) => void;
+  onAddressChange: (address: DeliveryAddress) => void;
 }
 
 export default function FulfillmentSelector({
@@ -39,7 +29,6 @@ export default function FulfillmentSelector({
 }: FulfillmentSelectorProps) {
   return (
     <section className="space-y-6 border-t pt-10">
-
       <div>
         <p className="eyebrow mb-3">
           02 / Fulfilment method
@@ -55,14 +44,12 @@ export default function FulfillmentSelector({
       </div>
 
       <fieldset className="space-y-3">
-
         <legend className="sr-only">
           Fulfilment method
         </legend>
 
-        {/* Campus pickup */}
         <label
-          className={`flex cursor-pointer items-start gap-4 rounded-xl border p-5 transition-colors ${
+          className={`flex cursor-pointer items-start gap-4 rounded-xl border p-5 ${
             value === "PICKUP"
               ? "border-foreground bg-secondary/50"
               : "hover:bg-secondary/30"
@@ -74,7 +61,7 @@ export default function FulfillmentSelector({
             value="PICKUP"
             checked={value === "PICKUP"}
             onChange={() => onChange("PICKUP")}
-            className="mt-1 size-4 shrink-0 accent-foreground"
+            className="mt-1 size-4 accent-foreground"
           />
 
           <Store className="size-6 shrink-0" />
@@ -84,9 +71,9 @@ export default function FulfillmentSelector({
               Campus pickup
             </p>
 
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Collect your merchandise at the
-              designated UC campus pickup location.
+            <p className="mt-2 text-xs text-muted-foreground">
+              Collect your merchandise at the designated
+              UC campus pickup location.
             </p>
 
             <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-green-700">
@@ -94,12 +81,10 @@ export default function FulfillmentSelector({
               Available
             </span>
           </div>
-
         </label>
 
-        {/* Delivery */}
         <label
-          className={`flex items-start gap-4 rounded-xl border p-5 transition-colors ${
+          className={`flex items-start gap-4 rounded-xl border p-5 ${
             !canDeliver
               ? "cursor-not-allowed opacity-60"
               : value === "DELIVERY"
@@ -114,7 +99,7 @@ export default function FulfillmentSelector({
             checked={value === "DELIVERY"}
             disabled={!canDeliver}
             onChange={() => onChange("DELIVERY")}
-            className="mt-1 size-4 shrink-0 accent-foreground"
+            className="mt-1 size-4 accent-foreground"
           />
 
           <Truck className="size-6 shrink-0" />
@@ -124,139 +109,32 @@ export default function FulfillmentSelector({
               Delivery
             </p>
 
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Receive your merchandise at your
-              eligible delivery address.
+            <p className="mt-2 text-xs text-muted-foreground">
+              Receive your merchandise at your address.
+              Online payment is required.
             </p>
 
-            {!canDeliver && (
+            {canDeliver ? (
+              <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-green-700">
+                <CircleCheck className="size-3.5" />
+                Available
+              </span>
+            ) : (
               <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium">
                 <LockKeyhole className="size-3.5" />
                 Verified UC students only
               </span>
             )}
           </div>
-
         </label>
-
       </fieldset>
 
-      {/* Delivery address */}
       {value === "DELIVERY" && canDeliver && (
-        <div className="space-y-5 rounded-xl border p-5">
-
-          <h3 className="font-semibold">
-            Delivery address
-          </h3>
-
-          <div className="space-y-2">
-            <Label htmlFor="streetAddress">
-              Street address
-            </Label>
-
-            <Input
-              id="streetAddress"
-              required
-              value={address.streetAddress}
-              onChange={(event) =>
-                onAddressChange({
-                  ...address,
-                  streetAddress: event.target.value,
-                })
-              }
-              placeholder="House number and street"
-              className="h-12"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="barangay">
-              Barangay
-            </Label>
-
-            <Input
-              id="barangay"
-              required
-              value={address.barangay}
-              onChange={(event) =>
-                onAddressChange({
-                  ...address,
-                  barangay: event.target.value,
-                })
-              }
-              placeholder="Barangay"
-              className="h-12"
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-
-            <div className="space-y-2">
-              <Label htmlFor="deliveryCity">
-                City / Municipality
-              </Label>
-
-              <Input
-                id="deliveryCity"
-                required
-                value={address.city}
-                onChange={(event) =>
-                  onAddressChange({
-                    ...address,
-                    city: event.target.value,
-                  })
-                }
-                className="h-12"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="deliveryProvince">
-                Province
-              </Label>
-
-              <Input
-                id="deliveryProvince"
-                required
-                value={address.province}
-                onChange={(event) =>
-                  onAddressChange({
-                    ...address,
-                    province: event.target.value,
-                  })
-                }
-                className="h-12"
-              />
-            </div>
-
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="deliveryZip">
-              Postal code
-            </Label>
-
-            <Input
-              id="deliveryZip"
-              required
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              maxLength={4}
-              value={address.zipCode}
-              onChange={(event) =>
-                onAddressChange({
-                  ...address,
-                  zipCode: event.target.value,
-                })
-              }
-              placeholder="6000"
-              className="h-12"
-            />
-          </div>
-
-        </div>
+        <DeliveryAddressForm
+          address={address}
+          onChange={onAddressChange}
+        />
       )}
-
     </section>
   );
 }

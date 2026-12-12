@@ -17,16 +17,13 @@ import com.google.cloud.firestore.DocumentReference;
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.Transaction;
-
 import com.ucverse.merch.dto.CreateOrderRequest;
 import com.ucverse.merch.dto.OrderResponse;
 import com.ucverse.merch.dto.OrderStatusRequest;
-
-import com.ucverse.merch.model.OrderStatus;
-import com.ucverse.merch.model.PaymentMethod;
 import com.ucverse.merch.model.FulfillmentMethod;
-
+import com.ucverse.merch.model.PaymentMethod;
 import com.ucverse.merch.security.AuthPrincipal;
+import com.ucverse.merch.service.OrderLifecycle;
 
 @Repository
 public class OrderRepository {
@@ -63,19 +60,20 @@ public class OrderRepository {
 
     private record StockChange(
 
-        String productId,
+            String productId,
 
-        String productName,
+            String productName,
 
-        String size,
+            String size,
 
-        long quantity,
+            long quantity,
 
-        long previousStock,
+            long previousStock,
 
-        long newStock
+            long newStock
 
-    ) {}
+    ) {
+    }
 
     // Create order atomically.
 
@@ -89,436 +87,358 @@ public class OrderRepository {
 
         String uid = principal.uid();
 
-        DocumentReference customer =
-                customerRef(uid);
+        DocumentReference customer = customerRef(uid);
 
-        DocumentReference cart =
-                cartRef(uid);
+        DocumentReference cart = cartRef(uid);
 
-        DocumentReference order =
-                firestore.collection("orders")
-                        .document();
+        DocumentReference order = firestore.collection("orders")
+                .document();
 
-        DocumentReference checkout =
-                firestore.collection("orderCheckouts")
-                        .document(uid)
-                        .collection("requests")
-                        .document(request.checkoutId());
+        DocumentReference checkout = firestore.collection("orderCheckouts")
+                .document(uid)
+                .collection("requests")
+                .document(request.checkoutId());
 
         try {
 
             String orderId = firestore.runTransaction(
-                transaction -> {
+                    transaction -> {
 
-                    DocumentSnapshot existingCheckout =
-                            transaction.get(checkout).get();
+                        DocumentSnapshot existingCheckout = transaction.get(checkout).get();
 
-                    if (existingCheckout.exists()) {
+                        if (existingCheckout.exists()) {
 
-                        String existingId =
-                                existingCheckout.getString("orderId");
+                            String existingId = existingCheckout.getString("orderId");
 
-                        if (existingId == null) {
+                            if (existingId == null) {
+
+                                throw conflict(
+                                        "Invalid checkout record.");
+                            }
+
+                            return existingId;
+                        }
+
+                        DocumentSnapshot customerData = transaction.get(customer).get();
+
+                        DocumentSnapshot cartData = transaction.get(cart).get();
+
+                        if (!customerData.exists()) {
+
+                            throw new ResponseStatusException(
+                                    HttpStatus.NOT_FOUND,
+                                    "Customer profile not found.");
+                        }
+
+                        validateEligibility(
+                                customerData,
+                                request);
+
+                        List<Map<String, Object>> cartItems = readMaps(cartData.get("items"));
+
+                        if (cartItems.isEmpty()) {
 
                             throw conflict(
-                                "Invalid checkout record."
-                            );
+                                    "Your shopping cart is empty.");
                         }
 
-                        return existingId;
-                    }
-
-                    DocumentSnapshot customerData =
-                            transaction.get(customer).get();
-
-                    DocumentSnapshot cartData =
-                            transaction.get(cart).get();
-
-                    if (!customerData.exists()) {
-
-                        throw new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Customer profile not found."
-                        );
-                    }
-
-                    validateEligibility(
-                        customerData,
-                        request
-                    );
-
-                    List<Map<String, Object>> cartItems =
-                            readMaps(cartData.get("items"));
-
-                    if (cartItems.isEmpty()) {
-
-                        throw conflict(
-                            "Your shopping cart is empty."
-                        );
-                    }
-
-                    if (cartItems.size() > 50) {
-
-                        throw conflict(
-                            "Cart item limit exceeded."
-                        );
-                    }
-
-                    Map<String, DocumentSnapshot> products =
-                            new HashMap<>();
-
-                    Map<String, Map<String, Long>> stocks =
-                            new HashMap<>();
-
-                    List<Map<String, Object>> orderItems =
-                            new ArrayList<>();
-
-                    List<StockChange> changes =
-                            new ArrayList<>();
-
-                    long subtotal = 0L;
-
-                    // All Firestore reads occur before writes.
-
-                    for (Map<String, Object> item : cartItems) {
-
-                        String productId =
-                                text(item.get("productId"));
-
-                        String size =
-                                text(item.get("size"));
-
-                        long quantity =
-                                number(item.get("quantity"));
-
-                        if (!productId.matches(
-                                "^[a-zA-Z0-9_-]{1,100}$"
-                            )
-
-                            || size.isBlank()
-
-                            || quantity < 1
-
-                            || quantity > 99) {
+                        if (cartItems.size() > 50) {
 
                             throw conflict(
-                                "Invalid cart item."
-                            );
+                                    "Cart item limit exceeded.");
                         }
 
-                        DocumentSnapshot product =
-                                products.get(productId);
+                        Map<String, DocumentSnapshot> products = new HashMap<>();
 
-                        if (product == null) {
+                        Map<String, Map<String, Long>> stocks = new HashMap<>();
 
-                            product = transaction.get(
-                                productRef(productId)
-                            ).get();
+                        List<Map<String, Object>> orderItems = new ArrayList<>();
 
-                            products.put(
-                                productId,
-                                product
-                            );
-                        }
+                        List<StockChange> changes = new ArrayList<>();
 
-                        if (!product.exists()
+                        long subtotal = 0L;
 
-                            || !Boolean.TRUE.equals(
-                                product.getBoolean("isActive")
-                            )) {
+                        // All Firestore reads occur before writes.
 
-                            throw conflict(
-                                "A product is no longer available."
-                            );
-                        }
+                        for (Map<String, Object> item : cartItems) {
 
-                        Object rawSizes =
-                                product.get("sizes");
+                            String productId = text(item.get("productId"));
 
-                        if (!(rawSizes instanceof List<?> sizes)
+                            String size = text(item.get("size"));
 
-                            || !sizes.contains(size)) {
+                            long quantity = number(item.get("quantity"));
 
-                            throw conflict(
-                                "Selected size is unavailable."
-                            );
-                        }
+                            if (!productId.matches(
+                                    "^[a-zA-Z0-9_-]{1,100}$")
 
-                        Map<String, Long> stock =
-                                stocks.get(productId);
+                                    || size.isBlank()
 
-                        if (stock == null) {
+                                    || quantity < 1
 
-                            stock = readStock(product);
+                                    || quantity > 99) {
 
-                            stocks.put(productId, stock);
-                        }
+                                throw conflict(
+                                        "Invalid cart item.");
+                            }
 
-                        long previousStock =
-                                stock.getOrDefault(size, 0L);
+                            DocumentSnapshot product = products.get(productId);
 
-                        if (previousStock < quantity) {
+                            if (product == null) {
 
-                            throw conflict(
-                                text(product.get("name"))
-                                + " (" + size + ")"
-                                + " has insufficient stock."
-                            );
-                        }
+                                product = transaction.get(
+                                        productRef(productId)).get();
 
-                        long newStock =
-                                previousStock - quantity;
+                                products.put(
+                                        productId,
+                                        product);
+                            }
 
-                        stock.put(size, newStock);
+                            if (!product.exists()
 
-                        long unitPrice =
-                                number(
-                                    product.get("priceCentavos")
-                                );
+                                    || !Boolean.TRUE.equals(
+                                            product.getBoolean("isActive"))) {
 
-                        if (unitPrice <= 0
+                                throw conflict(
+                                        "A product is no longer available.");
+                            }
 
-                            || unitPrice > 100000000L) {
+                            Object rawSizes = product.get("sizes");
 
-                            throw conflict(
-                                "Invalid product price."
-                            );
-                        }
+                            if (!(rawSizes instanceof List<?> sizes)
 
-                        long lineTotal =
-                                Math.multiplyExact(
+                                    || !sizes.contains(size)) {
+
+                                throw conflict(
+                                        "Selected size is unavailable.");
+                            }
+
+                            Map<String, Long> stock = stocks.get(productId);
+
+                            if (stock == null) {
+
+                                stock = readStock(product);
+
+                                stocks.put(productId, stock);
+                            }
+
+                            long previousStock = stock.getOrDefault(size, 0L);
+
+                            if (previousStock < quantity) {
+
+                                throw conflict(
+                                        text(product.get("name"))
+                                                + " (" + size + ")"
+                                                + " has insufficient stock.");
+                            }
+
+                            long newStock = previousStock - quantity;
+
+                            stock.put(size, newStock);
+
+                            long unitPrice = number(
+                                    product.get("priceCentavos"));
+
+                            if (unitPrice <= 0
+
+                                    || unitPrice > 100000000L) {
+
+                                throw conflict(
+                                        "Invalid product price.");
+                            }
+
+                            long lineTotal = Math.multiplyExact(
                                     unitPrice,
-                                    quantity
-                                );
+                                    quantity);
 
-                        subtotal = Math.addExact(
-                            subtotal,
-                            lineTotal
-                        );
+                            subtotal = Math.addExact(
+                                    subtotal,
+                                    lineTotal);
 
-                        String productName =
-                                text(product.get("name"));
+                            String productName = text(product.get("name"));
 
-                        Map<String, Object> orderItem =
-                                new HashMap<>();
+                            Map<String, Object> orderItem = new HashMap<>();
 
-                        orderItem.put(
-                            "productId",
-                            productId
-                        );
+                            orderItem.put(
+                                    "productId",
+                                    productId);
 
-                        orderItem.put(
-                            "productName",
-                            productName
-                        );
+                            orderItem.put(
+                                    "productName",
+                                    productName);
 
-                        orderItem.put(
-                            "image",
-                            text(product.get("image"))
-                        );
+                            orderItem.put(
+                                    "image",
+                                    text(product.get("image")));
 
-                        orderItem.put("size", size);
+                            orderItem.put("size", size);
 
-                        orderItem.put(
-                            "quantity",
-                            quantity
-                        );
+                            orderItem.put(
+                                    "quantity",
+                                    quantity);
 
-                        orderItem.put(
-                            "unitPriceCentavos",
-                            unitPrice
-                        );
+                            orderItem.put(
+                                    "unitPriceCentavos",
+                                    unitPrice);
 
-                        orderItem.put(
-                            "lineTotalCentavos",
-                            lineTotal
-                        );
+                            orderItem.put(
+                                    "lineTotalCentavos",
+                                    lineTotal);
 
-                        orderItems.add(orderItem);
+                            orderItems.add(orderItem);
 
-                        changes.add(
-                            new StockChange(
+                            changes.add(
+                                    new StockChange(
 
-                                productId,
+                                            productId,
 
-                                productName,
+                                            productName,
 
-                                size,
+                                            size,
 
-                                quantity,
+                                            quantity,
 
-                                previousStock,
+                                            previousStock,
 
-                                newStock
-                            )
-                        );
-                    }
+                                            newStock));
+                        }
 
-                    Timestamp now = Timestamp.now();
+                        Timestamp now = Timestamp.now();
 
-                    // School-project default:
-                    // No delivery fee until configured.
+                        // School-project default:
+                        // No delivery fee until configured.
 
-                    long deliveryFee = 0L;
+                        long deliveryFee = 0L;
 
-                    long total =
-                            Math.addExact(
+                        long total = Math.addExact(
                                 subtotal,
-                                deliveryFee
-                            );
+                                deliveryFee);
 
-                    String reference =
-                            "UC-" + order.getId();
+                        String reference = "UC-" + order.getId();
 
-                    Map<String, Object> data =
-                            new HashMap<>();
+                        Map<String, Object> data = new HashMap<>();
 
-                    data.put("reference", reference);
+                        data.put("reference", reference);
 
-                    data.put("customerId", uid);
+                        data.put("customerId", uid);
 
-                    data.put(
-                        "customerName",
-                        request.fullName().trim()
-                    );
+                        data.put(
+                                "customerName",
+                                request.fullName().trim());
 
-                    data.put(
-                        "customerEmail",
-                        principal.email()
-                    );
+                        data.put(
+                                "customerEmail",
+                                principal.email());
 
-                    data.put(
-                        "contactNumber",
-                        request.contactNumber().trim()
-                    );
+                        data.put(
+                                "contactNumber",
+                                request.contactNumber().trim());
 
-                    data.put("items", orderItems);
+                        data.put("items", orderItems);
 
-                    data.put(
-                        "subtotalCentavos",
-                        subtotal
-                    );
+                        data.put(
+                                "subtotalCentavos",
+                                subtotal);
 
-                    data.put(
-                        "deliveryFeeCentavos",
-                        deliveryFee
-                    );
+                        data.put(
+                                "deliveryFeeCentavos",
+                                deliveryFee);
 
-                    data.put(
-                        "totalCentavos",
-                        total
-                    );
+                        data.put(
+                                "totalCentavos",
+                                total);
 
-                    data.put("status", "PENDING");
+                        data.put("status", "PENDING");
 
-                    data.put(
-                        "paymentStatus",
-                        "UNPAID"
-                    );
+                        data.put(
+                                "paymentStatus",
+                                "UNPAID");
 
-                    data.put(
-                        "paymentMethod",
-                        request.paymentMethod().name()
-                    );
+                        data.put(
+                                "paymentMethod",
+                                request.paymentMethod().name());
 
-                    data.put(
-                        "fulfillmentMethod",
-                        request.fulfillmentMethod().name()
-                    );
+                        data.put(
+                                "fulfillmentMethod",
+                                request.fulfillmentMethod().name());
 
-                    data.put(
-                        "deliveryAddress",
-                        request.fulfillmentMethod()
-                            == FulfillmentMethod.DELIVERY
-                            ? text(request.deliveryAddress()).trim()
-                            : ""
-                    );
+                        data.put(
+                                "deliveryAddress",
+                                request.fulfillmentMethod() == FulfillmentMethod.DELIVERY
+                                        ? text(request.deliveryAddress()).trim()
+                                        : "");
 
-                    data.put(
-                        "notes",
-                        text(request.notes()).trim()
-                    );
+                        data.put(
+                                "notes",
+                                text(request.notes()).trim());
 
-                    data.put("createdAt", now);
+                        data.put("createdAt", now);
 
-                    data.put("updatedAt", now);
+                        data.put("updatedAt", now);
 
-                    data.put(
-                        "history",
-                        List.of(
-                            historyEntry(
-                                "PENDING",
-                                "Order placed.",
-                                now
-                            )
-                        )
-                    );
+                        data.put(
+                                "history",
+                                List.of(
+                                        historyEntry(
+                                                "PENDING",
+                                                "Order placed.",
+                                                now)));
 
-                    // Begin Firestore writes.
+                        // Begin Firestore writes.
 
-                    for (var entry : stocks.entrySet()) {
+                        for (var entry : stocks.entrySet()) {
 
-                        Map<String, Long> stock =
-                                entry.getValue();
+                            Map<String, Long> stock = entry.getValue();
 
-                        transaction.update(
-                            productRef(entry.getKey()),
+                            transaction.update(
+                                    productRef(entry.getKey()),
 
-                            Map.of(
-                                "stockBySize", stock,
+                                    Map.of(
+                                            "stockBySize", stock,
 
-                                "stock", totalStock(stock),
+                                            "stock", totalStock(stock),
 
-                                "updatedAt", now
-                            )
-                        );
-                    }
+                                            "updatedAt", now));
+                        }
 
-                    for (StockChange change : changes) {
+                        for (StockChange change : changes) {
 
-                        writeInventoryTransaction(
+                            writeInventoryTransaction(
 
-                            transaction,
+                                    transaction,
 
-                            change,
+                                    change,
 
-                            "SALE",
+                                    "SALE",
 
-                            uid,
+                                    uid,
 
-                            order.getId(),
+                                    order.getId(),
 
-                            now
-                        );
-                    }
+                                    now);
+                        }
 
-                    transaction.set(order, data);
+                        transaction.set(order, data);
 
-                    transaction.set(
-                        checkout,
-                        Map.of(
+                        transaction.set(
+                                checkout,
+                                Map.of(
 
-                            "orderId", order.getId(),
+                                        "orderId", order.getId(),
 
-                            "createdAt", now
-                        )
-                    );
+                                        "createdAt", now));
 
-                    transaction.set(
-                        cart,
-                        Map.of(
+                        transaction.set(
+                                cart,
+                                Map.of(
 
-                            "customerId", uid,
+                                        "customerId", uid,
 
-                            "items", List.of(),
+                                        "items", List.of(),
 
-                            "updatedAt", now
-                        )
-                    );
+                                        "updatedAt", now));
 
-                    return order.getId();
-                }
-            ).get();
+                        return order.getId();
+                    }).get();
 
             return getCustomerOrder(uid, orderId);
 
@@ -544,44 +464,37 @@ public class OrderRepository {
 
     ) {
 
-        if (request.fulfillmentMethod()
-                == FulfillmentMethod.DELIVERY) {
+        if (request.fulfillmentMethod() == FulfillmentMethod.DELIVERY) {
 
             boolean verifiedStudent =
 
-                "UC_STUDENT".equals(
-                    customer.getString("customerType")
-                )
+                    "UC_STUDENT".equals(
+                            customer.getString("customerType"))
 
-                && "VERIFIED".equals(
-                    customer.getString("verificationStatus")
-                );
+                            && "VERIFIED".equals(
+                                    customer.getString("verificationStatus"));
 
             if (!verifiedStudent) {
 
                 throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Delivery requires verified UC student status."
-                );
+                        HttpStatus.FORBIDDEN,
+                        "Delivery requires verified UC student status.");
             }
 
-            if (request.paymentMethod()
-                    != PaymentMethod.ONLINE_PAYMENT) {
+            if (request.paymentMethod() != PaymentMethod.ONLINE_PAYMENT) {
 
                 throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Delivery requires online payment."
-                );
+                        HttpStatus.BAD_REQUEST,
+                        "Delivery requires online payment.");
             }
 
             if (request.deliveryAddress() == null
 
-                || request.deliveryAddress().isBlank()) {
+                    || request.deliveryAddress().isBlank()) {
 
                 throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Delivery address is required."
-                );
+                        HttpStatus.BAD_REQUEST,
+                        "Delivery address is required.");
             }
         }
     }
@@ -589,17 +502,15 @@ public class OrderRepository {
     // Retrieve customer orders.
 
     public List<OrderResponse> getCustomerOrders(
-            String customerId
-    ) {
+            String customerId) {
 
         try {
 
             return firestore.collection("orders")
 
                     .whereEqualTo(
-                        "customerId",
-                        customerId
-                    )
+                            "customerId",
+                            customerId)
 
                     .get()
                     .get()
@@ -609,14 +520,12 @@ public class OrderRepository {
                     .map(OrderResponse::from)
 
                     .sorted(
-                        Comparator.comparing(
-                            OrderResponse::createdAt,
+                            Comparator.comparing(
+                                    OrderResponse::createdAt,
 
-                            Comparator.nullsFirst(
-                                Comparator.naturalOrder()
-                            )
-                        ).reversed()
-                    )
+                                    Comparator.nullsFirst(
+                                            Comparator.naturalOrder()))
+                                    .reversed())
 
                     .toList();
 
@@ -648,14 +557,12 @@ public class OrderRepository {
                     .map(OrderResponse::from)
 
                     .sorted(
-                        Comparator.comparing(
-                            OrderResponse::createdAt,
+                            Comparator.comparing(
+                                    OrderResponse::createdAt,
 
-                            Comparator.nullsFirst(
-                                Comparator.naturalOrder()
-                            )
-                        ).reversed()
-                    )
+                                    Comparator.nullsFirst(
+                                            Comparator.naturalOrder()))
+                                    .reversed())
 
                     .toList();
 
@@ -675,15 +582,13 @@ public class OrderRepository {
 
         try {
 
-            DocumentSnapshot document =
-                    orderRef(orderId).get().get();
+            DocumentSnapshot document = orderRef(orderId).get().get();
 
             if (!document.exists()) {
 
                 throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Order not found."
-                );
+                        HttpStatus.NOT_FOUND,
+                        "Order not found.");
             }
 
             return OrderResponse.from(document);
@@ -708,17 +613,14 @@ public class OrderRepository {
 
     ) {
 
-        OrderResponse order =
-                getOrder(orderId);
+        OrderResponse order = getOrder(orderId);
 
         if (!customerId.equals(
-                order.customerId()
-            )) {
+                order.customerId())) {
 
             throw new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Order not found."
-            );
+                    HttpStatus.NOT_FOUND,
+                    "Order not found.");
         }
 
         return order;
@@ -727,147 +629,159 @@ public class OrderRepository {
     // Update order status.
 
     public OrderResponse updateStatus(
-
             String orderId,
-
             OrderStatusRequest request,
+            AuthPrincipal principal) {
 
-            AuthPrincipal principal
-
-    ) {
-
-        DocumentReference reference =
-                orderRef(orderId);
+        DocumentReference reference = orderRef(orderId);
 
         try {
 
             firestore.runTransaction(transaction -> {
 
-                DocumentSnapshot order =
-                        transaction.get(reference).get();
+                DocumentSnapshot order = transaction.get(reference).get();
 
                 if (!order.exists()) {
 
                     throw new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Order not found."
-                    );
+                            HttpStatus.NOT_FOUND,
+                            "Order not found.");
                 }
 
-                String currentStatus =
-                        order.getString("status");
+                String currentStatus = order.getString("status");
 
-                String nextStatus =
-                        request.status().name();
+                String nextStatus = request.status().name();
 
-                String paymentStatus =
-                        order.getString("paymentStatus");
+                String paymentStatus = order.getString("paymentStatus");
 
-                String fulfillment =
-                        order.getString("fulfillmentMethod");
+                String fulfillment = order.getString("fulfillmentMethod");
+
+                String paymentMethod = order.getString("paymentMethod");
 
                 if (!principal.admin()) {
 
                     if (!principal.uid().equals(
-                            order.getString("customerId")
-                        )) {
+                            order.getString("customerId"))) {
 
                         throw new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Order not found."
-                        );
+                                HttpStatus.NOT_FOUND,
+                                "Order not found.");
                     }
 
-                    if (!"PENDING".equals(currentStatus)
-
-                        || !"CANCELLED".equals(nextStatus)) {
+                    if (!"CANCELLED".equals(nextStatus)) {
 
                         throw conflict(
-                            "Customers can only cancel pending orders."
-                        );
+                                "Customers can only cancel orders.");
                     }
                 }
+
+                // Prevent duplicate updates and stock restoration.
 
                 if (nextStatus.equals(currentStatus)) {
                     return null;
                 }
 
+                // Validate the latest state inside the transaction.
+
                 validateTransition(
-
-                    currentStatus,
-
-                    nextStatus,
-
-                    fulfillment,
-
-                    paymentStatus,
-
-                    order.getString("paymentMethod")
-                );
+                        currentStatus,
+                        nextStatus,
+                        fulfillment,
+                        paymentStatus,
+                        paymentMethod);
 
                 Timestamp now = Timestamp.now();
 
-                Map<String, Object> updates =
-                        new HashMap<>();
+                Map<String, Object> updates = new HashMap<>();
+
+                // Restore reserved inventory only when
+                // transitioning into CANCELLED.
 
                 if ("CANCELLED".equals(nextStatus)) {
 
-                    if ("PAID".equals(paymentStatus)) {
-
-                        throw conflict(
-                            "Paid orders require refund processing."
-                        );
-                    }
-
                     restoreInventory(
+                            transaction,
+                            order,
+                            principal.uid(),
+                            now);
 
-                        transaction,
+                    updates.put(
+                            "cancelledAt",
+                            now);
 
-                        order,
+                    updates.put(
+                            "cancelledBy",
+                            principal.uid());
 
-                        principal.uid(),
-
-                        now
-                    );
+                    updates.put(
+                            "cancellationReason",
+                            text(request.note()).isBlank()
+                                    ? "Order cancelled."
+                                    : request.note().trim());
                 }
 
-                List<Map<String, Object>> history =
-                        readMaps(order.get("history"));
+                if ("CONFIRMED".equals(nextStatus)) {
+
+                    updates.put(
+                            "confirmedAt",
+                            now);
+                }
+
+                if ("PREPARING".equals(nextStatus)) {
+
+                    updates.put(
+                            "preparingAt",
+                            now);
+                }
+
+                if ("READY_FOR_PICKUP".equals(nextStatus)) {
+
+                    updates.put(
+                            "readyForPickupAt",
+                            now);
+                }
+
+                if ("SHIPPED".equals(nextStatus)) {
+
+                    updates.put(
+                            "shippedAt",
+                            now);
+                }
+
+                if ("COMPLETED".equals(nextStatus)) {
+
+                    updates.put(
+                            "completedAt",
+                            now);
+                }
+
+                List<Map<String, Object>> history = readMaps(order.get("history"));
 
                 history.add(
-                    historyEntry(
+                        historyEntry(
+                                nextStatus,
 
-                        nextStatus,
+                                text(request.note()).isBlank()
+                                        ? "Order status updated."
+                                        : request.note().trim(),
 
-                        text(request.note()).isBlank()
-
-                            ? "Order status updated."
-
-                            : request.note().trim(),
-
-                        now
-                    )
-                );
+                                now));
 
                 updates.put(
-                    "status",
-                    nextStatus
-                );
+                        "status",
+                        nextStatus);
 
                 updates.put(
-                    "updatedAt",
-                    now
-                );
+                        "updatedAt",
+                        now);
 
                 updates.put(
-                    "history",
-                    history
-                );
+                        "history",
+                        history);
 
                 transaction.update(
-                    reference,
-                    updates
-                );
+                        reference,
+                        updates);
 
                 return null;
 
@@ -888,77 +802,18 @@ public class OrderRepository {
     }
 
     private void validateTransition(
-
             String current,
-
             String next,
-
             String fulfillment,
-
             String paymentStatus,
+            String paymentMethod) {
 
-            String paymentMethod
-
-    ) {
-
-        boolean allowed = switch (current) {
-
-            case "PENDING" ->
-
-                "PROCESSING".equals(next)
-
-                || "CANCELLED".equals(next);
-
-            case "PROCESSING" ->
-
-                "CANCELLED".equals(next)
-
-                || (
-                    "PICKUP".equals(fulfillment)
-
-                    && "READY_FOR_PICKUP".equals(next)
-                )
-
-                || (
-                    "DELIVERY".equals(fulfillment)
-
-                    && "OUT_FOR_DELIVERY".equals(next)
-                );
-
-            case "READY_FOR_PICKUP",
-                 "OUT_FOR_DELIVERY" ->
-
-                "COMPLETED".equals(next);
-
-            default -> false;
-        };
-
-        if (!allowed) {
-
-            throw conflict(
-                "Invalid order status transition."
-            );
-        }
-
-        if ("PROCESSING".equals(next)
-
-            && "ONLINE_PAYMENT".equals(paymentMethod)
-
-            && !"PAID".equals(paymentStatus)) {
-
-            throw conflict(
-                "Online payment must be confirmed first."
-            );
-        }
-
-        if ("COMPLETED".equals(next)
-
-            && !"PAID".equals(paymentStatus)) {
-
-            throw conflict(
-                "Payment must be confirmed before completion."
-            );
-        }
+        OrderLifecycle.validateTransition(
+                current,
+                next,
+                fulfillment,
+                paymentStatus,
+                paymentMethod);
     }
 
     // Restore inventory when an order is cancelled.
@@ -975,48 +830,37 @@ public class OrderRepository {
 
     ) throws Exception {
 
-        List<Map<String, Object>> items =
-                readMaps(order.get("items"));
+        List<Map<String, Object>> items = readMaps(order.get("items"));
 
-        Map<String, Map<String, Long>> stocks =
-                new HashMap<>();
+        Map<String, Map<String, Long>> stocks = new HashMap<>();
 
-        List<StockChange> changes =
-                new ArrayList<>();
+        List<StockChange> changes = new ArrayList<>();
 
         for (Map<String, Object> item : items) {
 
-            String productId =
-                    text(item.get("productId"));
+            String productId = text(item.get("productId"));
 
-            String size =
-                    text(item.get("size"));
+            String size = text(item.get("size"));
 
-            long quantity =
-                    number(item.get("quantity"));
+            long quantity = number(item.get("quantity"));
 
             if (quantity <= 0) {
 
                 throw conflict(
-                    "Invalid stored order quantity."
-                );
+                        "Invalid stored order quantity.");
             }
 
-            Map<String, Long> stock =
-                    stocks.get(productId);
+            Map<String, Long> stock = stocks.get(productId);
 
             if (stock == null) {
 
-                DocumentSnapshot product =
-                        transaction.get(
-                            productRef(productId)
-                        ).get();
+                DocumentSnapshot product = transaction.get(
+                        productRef(productId)).get();
 
                 if (!product.exists()) {
 
                     throw conflict(
-                        "Cannot restore deleted product inventory."
-                    );
+                            "Cannot restore deleted product inventory.");
                 }
 
                 stock = readStock(product);
@@ -1024,30 +868,26 @@ public class OrderRepository {
                 stocks.put(productId, stock);
             }
 
-            long previous =
-                    stock.getOrDefault(size, 0L);
+            long previous = stock.getOrDefault(size, 0L);
 
-            long updated =
-                    Math.addExact(previous, quantity);
+            long updated = Math.addExact(previous, quantity);
 
             stock.put(size, updated);
 
             changes.add(
-                new StockChange(
+                    new StockChange(
 
-                    productId,
+                            productId,
 
-                    text(item.get("productName")),
+                            text(item.get("productName")),
 
-                    size,
+                            size,
 
-                    quantity,
+                            quantity,
 
-                    previous,
+                            previous,
 
-                    updated
-                )
-            );
+                            updated));
         }
 
         // All reads are complete before writes.
@@ -1056,35 +896,32 @@ public class OrderRepository {
 
             transaction.update(
 
-                productRef(entry.getKey()),
+                    productRef(entry.getKey()),
 
-                Map.of(
+                    Map.of(
 
-                    "stockBySize", entry.getValue(),
+                            "stockBySize", entry.getValue(),
 
-                    "stock", totalStock(entry.getValue()),
+                            "stock", totalStock(entry.getValue()),
 
-                    "updatedAt", now
-                )
-            );
+                            "updatedAt", now));
         }
 
         for (StockChange change : changes) {
 
             writeInventoryTransaction(
 
-                transaction,
+                    transaction,
 
-                change,
+                    change,
 
-                "RETURN",
+                    "RETURN",
 
-                performedBy,
+                    performedBy,
 
-                order.getId(),
+                    order.getId(),
 
-                now
-            );
+                    now);
         }
     }
 
@@ -1104,47 +941,38 @@ public class OrderRepository {
 
     ) {
 
-        DocumentReference reference =
-                firestore.collection(
-                    "inventoryTransactions"
-                ).document();
+        DocumentReference reference = firestore.collection(
+                "inventoryTransactions").document();
 
-        Map<String, Object> data =
-                new HashMap<>();
+        Map<String, Object> data = new HashMap<>();
 
         data.put(
-            "productId",
-            change.productId()
-        );
+                "productId",
+                change.productId());
 
         data.put(
-            "productName",
-            change.productName()
-        );
+                "productName",
+                change.productName());
 
         data.put("size", change.size());
 
         data.put("operation", operation);
 
         data.put(
-            "quantity",
-            change.quantity()
-        );
+                "quantity",
+                change.quantity());
 
         data.put(
-            "previousStock",
-            change.previousStock()
-        );
+                "previousStock",
+                change.previousStock());
 
         data.put(
-            "newStock",
-            change.newStock()
-        );
+                "newStock",
+                change.newStock());
 
         data.put(
-            "reason",
-            operation + " for order " + orderId
-        );
+                "reason",
+                operation + " for order " + orderId);
 
         data.put("orderId", orderId);
 
@@ -1156,11 +984,9 @@ public class OrderRepository {
     }
 
     private Map<String, Long> readStock(
-            DocumentSnapshot product
-    ) {
+            DocumentSnapshot product) {
 
-        Map<String, Long> result =
-                new HashMap<>();
+        Map<String, Long> result = new HashMap<>();
 
         Object raw = product.get("stockBySize");
 
@@ -1170,15 +996,14 @@ public class OrderRepository {
 
                 if (entry.getKey() instanceof String size
 
-                    && entry.getValue() instanceof Number stock) {
+                        && entry.getValue() instanceof Number stock) {
 
                     long quantity = stock.longValue();
 
                     if (quantity < 0) {
 
                         throw conflict(
-                            "Invalid inventory data."
-                        );
+                                "Invalid inventory data.");
                     }
 
                     result.put(size, quantity);
@@ -1186,20 +1011,17 @@ public class OrderRepository {
             }
         }
 
-        if (totalStock(result)
-                != number(product.get("stock"))) {
+        if (totalStock(result) != number(product.get("stock"))) {
 
             throw conflict(
-                "Product inventory requires reconciliation."
-            );
+                    "Product inventory requires reconciliation.");
         }
 
         return result;
     }
 
     private long totalStock(
-            Map<String, Long> stock
-    ) {
+            Map<String, Long> stock) {
 
         return stock.values()
                 .stream()
@@ -1219,20 +1041,17 @@ public class OrderRepository {
 
         return Map.of(
 
-            "status", status,
+                "status", status,
 
-            "note", note,
+                "note", note,
 
-            "date", date
-        );
+                "date", date);
     }
 
     private List<Map<String, Object>> readMaps(
-            Object raw
-    ) {
+            Object raw) {
 
-        List<Map<String, Object>> result =
-                new ArrayList<>();
+        List<Map<String, Object>> result = new ArrayList<>();
 
         if (raw instanceof List<?> list) {
 
@@ -1240,18 +1059,15 @@ public class OrderRepository {
 
                 if (entry instanceof Map<?, ?> map) {
 
-                    Map<String, Object> item =
-                            new HashMap<>();
+                    Map<String, Object> item = new HashMap<>();
 
                     for (var field : map.entrySet()) {
 
-                        if (field.getKey()
-                                instanceof String key) {
+                        if (field.getKey() instanceof String key) {
 
                             item.put(
-                                key,
-                                field.getValue()
-                            );
+                                    key,
+                                    field.getValue());
                         }
                     }
 
@@ -1267,40 +1083,36 @@ public class OrderRepository {
 
         return value instanceof Number number
 
-            ? number.longValue()
+                ? number.longValue()
 
-            : 0L;
+                : 0L;
     }
 
     private String text(Object value) {
 
         return value == null
 
-            ? ""
+                ? ""
 
-            : value.toString();
+                : value.toString();
     }
 
     private ResponseStatusException conflict(
-            String message
-    ) {
+            String message) {
 
         return new ResponseStatusException(
-            HttpStatus.CONFLICT,
-            message
-        );
+                HttpStatus.CONFLICT,
+                message);
     }
 
     private ResponseStatusException databaseError(
-            Exception exception
-    ) {
+            Exception exception) {
 
         Throwable cause = exception;
 
         while (cause != null) {
 
-            if (cause instanceof
-                    ResponseStatusException response) {
+            if (cause instanceof ResponseStatusException response) {
 
                 return response;
             }
@@ -1314,11 +1126,10 @@ public class OrderRepository {
 
         return new ResponseStatusException(
 
-            HttpStatus.SERVICE_UNAVAILABLE,
+                HttpStatus.SERVICE_UNAVAILABLE,
 
-            "Unable to process order.",
+                "Unable to process order.",
 
-            exception
-        );
+                exception);
     }
 }

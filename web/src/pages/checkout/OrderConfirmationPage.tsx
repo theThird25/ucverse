@@ -6,122 +6,120 @@ import {
 } from "react-router-dom";
 
 import {
-  ClipboardCheck,
   ArrowRight,
+  ClipboardCheck,
   ShoppingBag,
   Store,
   Truck,
-  Info,
 } from "lucide-react";
 
-import { formatPrice } from "@/data/product";
+import { formatStorePrice } from "@/lib/product-adapter";
 
 import type {
-  CheckoutPreview,
-} from "@/types/checkout.types";
+  ServerOrder,
+} from "@/types/server-order.types";
 
 export default function OrderConfirmationPage() {
   const location = useLocation();
 
-  const preview = (
+  const order = (
     location.state as {
-      preview?: CheckoutPreview;
+      order?: ServerOrder;
     } | null
-  )?.preview;
+  )?.order;
 
-  // Prevent opening an empty confirmation page.
-  if (!preview) {
-    return <Navigate to="/cart" replace />;
+  if (!order) {
+    return <Navigate to="/shop" replace />;
   }
 
   const isPickup =
-    preview.fulfillmentMethod === "PICKUP";
+    order.fulfillmentMethod === "PICKUP";
+
+  const isCash =
+    order.paymentMethod === "CASH_ON_PICKUP";
+
+  const itemCount = order.items.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
 
   return (
     <section className="page-container py-16 md:py-24">
 
       <div className="mx-auto max-w-2xl">
 
-        {/* Confirmation heading */}
         <div className="text-center">
 
-          <div className="mx-auto mb-8 flex size-24 items-center justify-center rounded-full bg-secondary">
-
+          <div className="mx-auto mb-8 flex size-24 items-center justify-center rounded-full bg-green-100 text-green-700">
             <ClipboardCheck
               className="size-12"
               strokeWidth={1.5}
             />
-
           </div>
 
           <p className="eyebrow mb-4">
-            Checkout preview
+            Order received
           </p>
 
           <h1 className="text-4xl font-black tracking-[-0.055em] sm:text-6xl">
-            Your order is ready for review.
+            Thank you for your order!
           </h1>
 
           <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-muted-foreground">
-            Your checkout information has passed
-            frontend validation. Review your
-            selected order details below.
+            Your UCverse order has been successfully
+            placed. You can monitor its status through
+            your account.
           </p>
 
         </div>
 
-        {/* Demo notice */}
-        <div className="mt-8 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
-
-          <Info className="size-5 shrink-0" />
-
-          <div>
-            <p className="text-sm font-semibold">
-              Demonstration only
-            </p>
-
-            <p className="mt-2 text-xs leading-relaxed">
-              No order has been placed, no stock
-              has been reserved and no payment
-              has been collected.
-            </p>
-          </div>
-
-        </div>
-
-        {/* Order details */}
         <div className="mt-8 rounded-xl border p-6 sm:p-8">
 
-          <p className="text-xs text-muted-foreground">
-            Preview reference
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-4">
 
-          <p className="mt-2 text-xl font-bold tracking-tight">
-            {preview.reference}
-          </p>
+            <div>
+              <p className="text-xs text-muted-foreground">
+                Order reference
+              </p>
+
+              <p className="mt-2 text-xl font-bold">
+                {order.reference}
+              </p>
+            </div>
+
+            <span className="rounded-full bg-secondary px-4 py-2 text-xs font-semibold">
+              {order.status.replace(/_/g, " ")}
+            </span>
+
+          </div>
 
           <div className="mt-7 space-y-5 border-t pt-6">
 
-            <div className="flex items-center justify-between gap-4 text-sm">
+            <div className="flex justify-between gap-4 text-sm">
+              <span className="text-muted-foreground">
+                Customer
+              </span>
+              <span className="text-right font-medium">
+                {order.customerName}
+              </span>
+            </div>
 
+            <div className="flex justify-between gap-4 text-sm">
               <span className="text-muted-foreground">
                 Items
               </span>
-
               <span className="font-semibold">
-                {preview.itemCount}
+                {itemCount}
               </span>
-
             </div>
 
-            <div className="flex items-center justify-between gap-4 text-sm">
+            <div className="flex justify-between gap-4 text-sm">
 
               <span className="text-muted-foreground">
-                Fulfilment method
+                Fulfillment method
               </span>
 
               <span className="flex items-center gap-2 font-medium">
-
                 {isPickup ? (
                   <Store className="size-4" />
                 ) : (
@@ -131,51 +129,179 @@ export default function OrderConfirmationPage() {
                 {isPickup
                   ? "Campus pickup"
                   : "Delivery"}
-
               </span>
 
             </div>
 
-            <div className="flex items-center justify-between gap-4 text-sm">
-
+            <div className="flex justify-between gap-4 text-sm">
               <span className="text-muted-foreground">
                 Payment method
               </span>
 
-              <span className="text-right font-medium">
-                {preview.paymentMethod ===
-                "CASH_ON_PICKUP"
+              <span className="font-medium">
+                {isCash
                   ? "Cash on pickup"
                   : "Online payment"}
               </span>
+            </div>
+
+            <div className="flex justify-between gap-4 text-sm">
+              <span className="text-muted-foreground">
+                Payment status
+              </span>
+
+              <span className="font-semibold">
+                {order.paymentStatus}
+              </span>
+            </div>
+
+            {!isPickup && order.deliveryAddress && (
+              <div className="space-y-2 text-sm">
+                <p className="text-muted-foreground">
+                  Delivery address
+                </p>
+
+                <p className="font-medium">
+                  {order.deliveryAddress}
+                </p>
+              </div>
+            )}
+
+          </div>
+
+          <div className="mt-7 border-t pt-6">
+
+            <h2 className="mb-4 font-semibold">
+              Ordered merchandise
+            </h2>
+
+            <div className="divide-y">
+
+              {order.items.map((item) => (
+                <div
+                  key={`${item.productId}-${item.size}`}
+                  className="flex items-center gap-4 py-4"
+                >
+
+                  <img
+                    src={item.image}
+                    alt={item.productName}
+                    className="h-20 w-16 rounded-lg bg-secondary object-cover"
+                  />
+
+                  <div className="min-w-0 flex-1">
+
+                    <p className="text-sm font-semibold">
+                      {item.productName}
+                    </p>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Size: {item.size}
+                    </p>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Quantity: {item.quantity}
+                    </p>
+
+                  </div>
+
+                  <p className="text-sm font-semibold">
+                    {formatStorePrice(
+                      item.lineTotalCentavos / 100
+                    )}
+                  </p>
+
+                </div>
+              ))}
 
             </div>
 
           </div>
 
-          <div className="mt-6 flex items-center justify-between gap-4 border-t pt-6">
+          <div className="mt-6 space-y-4 border-t pt-6">
 
-            <span className="font-semibold">
-              Merchandise total
-            </span>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">
+                Subtotal
+              </span>
 
-            <span className="text-2xl font-bold tabular-nums">
-              {formatPrice(preview.subtotal)}
-            </span>
+              <span className="font-medium">
+                {formatStorePrice(
+                  order.subtotalCentavos / 100
+                )}
+              </span>
+            </div>
+
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">
+                Delivery fee
+              </span>
+
+              <span className="font-medium">
+                {formatStorePrice(
+                  order.deliveryFeeCentavos / 100
+                )}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between border-t pt-5">
+
+              <span className="font-semibold">
+                Order total
+              </span>
+
+              <span className="text-2xl font-bold">
+                {formatStorePrice(
+                  order.totalCentavos / 100
+                )}
+              </span>
+
+            </div>
 
           </div>
 
         </div>
 
-        {/* Navigation */}
+        {isPickup && isCash && (
+          <div className="mt-6 rounded-xl border bg-secondary/40 p-5">
+
+            <p className="text-sm font-semibold">
+              Campus pickup instructions
+            </p>
+
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              Wait until your order is ready for
+              pickup. Present your order reference
+              and prepare the required payment
+              when collecting your merchandise.
+            </p>
+
+          </div>
+        )}
+
+        {!isCash && order.paymentStatus !== "PAID" && (
+          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
+
+            <p className="text-sm font-semibold">
+              Payment pending
+            </p>
+
+            <p className="mt-2 text-xs">
+              Your online payment has not yet been
+              confirmed.
+            </p>
+
+          </div>
+        )}
+
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
 
           <Link
-            to="/cart"
+            to="/account/orders"
             className="flex min-h-14 items-center justify-center gap-3 rounded-lg border px-5 text-sm font-semibold hover:bg-secondary"
           >
             <ShoppingBag className="size-4" />
-            Return to shopping bag
+            View my orders
           </Link>
 
           <Link

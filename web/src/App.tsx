@@ -1,38 +1,29 @@
-
 import { lazy, Suspense } from "react";
 
 import {
   BrowserRouter,
-  Routes,
-  Route,
   Navigate,
+  Route,
+  Routes,
 } from "react-router-dom";
 
 import { Toaster } from "@/components/ui/sonner";
 
-// Context providers
-
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 
-// Global components
-
 import ErrorBoundary from "@/components/common/ErrorBoundary";
-import ScrollToTop from "@/components/common/ScrollToTop";
 import LoadingScreen from "@/components/common/LoadingScreen";
-
-// Route guards
+import ScrollToTop from "@/components/common/ScrollToTop";
 
 import GuestRoute from "@/guards/GuestRoute";
 import ProtectedRoute from "@/guards/ProtectedRoute";
 
-// Layouts
-
-import StoreLayout from "@/layouts/StoreLayout";
-import AuthLayout from "@/layouts/AuthLayout";
-import CheckoutLayout from "@/layouts/CheckoutLayout";
 import AccountLayout from "@/layouts/AccountLayout";
 import AdminLayout from "@/layouts/AdminLayout";
+import AuthLayout from "@/layouts/AuthLayout";
+import CheckoutLayout from "@/layouts/CheckoutLayout";
+import StoreLayout from "@/layouts/StoreLayout";
 
 // Storefront pages
 
@@ -82,6 +73,10 @@ const CheckoutPage = lazy(
 
 const OrderConfirmationPage = lazy(
   () => import("@/pages/checkout/OrderConfirmationPage")
+);
+
+const SimulatedPaymentPage = lazy(
+  () => import("@/pages/checkout/SimulatedPaymentPage")
 );
 
 // Authentication pages
@@ -146,6 +141,10 @@ const AdminProductsPage = lazy(
   () => import("@/pages/admin/AdminProductsPage")
 );
 
+const AdminCategoriesPage = lazy(
+  () => import("@/pages/admin/AdminCategoriesPage")
+);
+
 const AdminInventoryPage = lazy(
   () => import("@/pages/admin/AdminInventoryPage")
 );
@@ -160,14 +159,6 @@ const AdminCustomersPage = lazy(
 
 const AdminVerificationPage = lazy(
   () => import("@/pages/admin/AdminVerificationPage")
-);
-
-const AdminReportsPage = lazy(
-  () => import("@/pages/admin/AdminReportsPage")
-);
-
-const AdminSettingsPage = lazy(
-  () => import("@/pages/admin/AdminSettingsPage")
 );
 
 export default function App() {
@@ -245,7 +236,7 @@ export default function App() {
 
                 </Route>
 
-                {/* Checkout */}
+                {/* Checkout and payment */}
 
                 <Route element={<CheckoutLayout />}>
 
@@ -255,9 +246,24 @@ export default function App() {
                   />
 
                   <Route
-                    path="order-confirmation"
-                    element={<OrderConfirmationPage />}
-                  />
+                    element={
+                      <ProtectedRoute
+                        allowedRoles={["CUSTOMER"]}
+                      />
+                    }
+                  >
+
+                    <Route
+                      path="payment/:orderId"
+                      element={<SimulatedPaymentPage />}
+                    />
+
+                    <Route
+                      path="order-confirmation"
+                      element={<OrderConfirmationPage />}
+                    />
+
+                  </Route>
 
                 </Route>
 
@@ -277,12 +283,12 @@ export default function App() {
                       element={<ForgotPasswordPage />}
                     />
 
-                  </Route>
+                    <Route
+                      path="register"
+                      element={<RegisterPage />}
+                    />
 
-                  <Route
-                    path="register"
-                    element={<RegisterPage />}
-                  />
+                  </Route>
 
                   <Route
                     path="verify-email"
@@ -396,6 +402,11 @@ export default function App() {
                     />
 
                     <Route
+                      path="categories"
+                      element={<AdminCategoriesPage />}
+                    />
+
+                    <Route
                       path="inventory"
                       element={<AdminInventoryPage />}
                     />
@@ -417,12 +428,22 @@ export default function App() {
 
                     <Route
                       path="reports"
-                      element={<AdminReportsPage />}
+                      element={
+                        <Navigate
+                          to="/admin/dashboard"
+                          replace
+                        />
+                      }
                     />
 
                     <Route
                       path="settings"
-                      element={<AdminSettingsPage />}
+                      element={
+                        <Navigate
+                          to="/admin/dashboard"
+                          replace
+                        />
+                      }
                     />
 
                   </Route>

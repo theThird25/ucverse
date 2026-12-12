@@ -6,104 +6,77 @@ import {
   type ReactNode,
 } from "react";
 
-import {
-  getProductById,
-  getProductSizes,
-  type Product,
-} from "@/data/product";
+import { useStoreProducts } from "@/hooks/useStoreProducts";
+import { getSizeStock } from "@/lib/product-stock";
 
 import type {
-  CartItem,
   CartContextType,
+  CartItem,
 } from "@/types/cart.types";
+
+import type { StoreProduct } from "@/types/storefront.types";
+
 
 const STORAGE_KEY = "ucverse-cart";
 
 export const CartContext =
-  createContext<CartContextType | undefined>(
-    undefined
-  );
+  createContext<CartContextType | undefined>(undefined);
 
 function loadCart(): CartItem[] {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-
-    if (!stored) return [];
-
-    const parsed: unknown = JSON.parse(stored);
+    const parsed = stored ? JSON.parse(stored) : [];
 
     if (!Array.isArray(parsed)) return [];
 
-    const valid: CartItem[] = [];
+    const result: CartItem[] = [];
 
     for (const item of parsed) {
       if (
         !item ||
         typeof item.productId !== "string" ||
         typeof item.size !== "string" ||
-        !Number.isInteger(item.quantity) ||
+        !Number.isSafeInteger(item.quantity) ||
         item.quantity <= 0
       ) {
         continue;
       }
 
-      const product = getProductById(item.productId);
-
-      if (
-        !product ||
-        !getProductSizes(product).includes(item.size)
-      ) {
-        continue;
-      }
-
-      const existingQuantity = valid
-        .filter(
-          (entry) => entry.productId === product.id
-        )
-        .reduce(
-          (total, entry) => total + entry.quantity,
-          0
-        );
-
-      const quantity = Math.min(
-        item.quantity,
-        product.stock - existingQuantity
-      );
-
-      if (quantity <= 0) continue;
-
-      const existing = valid.find(
+      const existing = result.find(
         (entry) =>
           entry.productId === item.productId &&
           entry.size === item.size
       );
 
       if (existing) {
-        existing.quantity += quantity;
+        existing.quantity += item.quantity;
       } else {
-        valid.push({
+        result.push({
           productId: item.productId,
           size: item.size,
-          quantity,
+          quantity: item.quantity,
         });
       }
     }
 
-    return valid;
+    return result;
   } catch {
     return [];
   }
 }
 
-interface CartProviderProps {
-  children: ReactNode;
-}
-
 export function CartProvider({
   children,
-}: CartProviderProps) {
-  const [items, setItems] =
-    useState<CartItem[]>(loadCart);
+}: {
+  children: ReactNode;
+}) {
+  const [items, setItems] = useState<CartItem[]>(loadCart);
+
+  const {
+    allProducts,
+    loading,
+    error,
+  } = useStoreProducts();
 
   useEffect(() => {
     try {
@@ -112,9 +85,15 @@ export function CartProvider({
         JSON.stringify(items)
       );
     } catch {
-      // Cart remains available in memory.
+      // Keep cart available in memory.
     }
   }, [items]);
+
+  function getProduct(id: string) {
+    return allProducts.find(
+      (product) => product.id === id
+    );
+  }
 
   const cartCount = items.reduce(
     (total, item) => total + item.quantity,
@@ -122,63 +101,69 @@ export function CartProvider({
   );
 
   const subtotal = items.reduce((total, item) => {
-    const product = getProductById(item.productId);
+    const product = getProduct(item.productId);
 
-    return (
-      total +
-      (product?.price ?? 0) * item.quantity
-    );
-  }, 0);
+    return total +
+      (product?.priceCentavos ?? 0) * item.quantity;
+  }, 0) / 100;
+
+  const hasUnavailableItems =
+    loading ||
+    Boolean(error) ||
+    items.some((item) => {
+      const product = getProduct(item.productId);
+
+      return (
+        !product ||
+        getSizeStock(product, item.size) < item.quantity
+      );
+    });
 
   function addToCart(
-    product: Product,
+    product: StoreProduct,
     size: string,
     quantity: number
   ): boolean {
-    const currentProduct =
-      getProductById(product.id);
+    const currentProduct = getProduct(product.id);
 
     if (
       !currentProduct ||
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      !getProductSizes(currentProduct).includes(size)
+      !Number.isSafeInteger(quantity) ||
+      quantity < 1
     ) {
       return false;
     }
 
-    const currentQuantity = items
-      .filter(
-        (item) =>
-          item.productId === currentProduct.id
-      )
-      .reduce(
-        (total, item) => total + item.quantity,
-        0
-      );
+    const existing = items.find(
+      (item) =>
+        item.productId === product.id &&
+        item.size === size
+    );
+
+    const totalQuantity =
+      (existing?.quantity ?? 0) + quantity;
 
     if (
-      currentQuantity + quantity >
-      currentProduct.stock
+      totalQuantity >
+      getSizeStock(currentProduct, size)
     ) {
       return false;
     }
 
     setItems((previous) => {
-      const existing = previous.find(
+      const found = previous.find(
         (item) =>
           item.productId === product.id &&
           item.size === size
       );
 
-      if (existing) {
+      if (found) {
         return previous.map((item) =>
           item.productId === product.id &&
           item.size === size
             ? {
                 ...item,
-                quantity:
-                  item.quantity + quantity,
+                quantity: item.quantity + quantity,
               }
             : item
         );
@@ -217,55 +202,32 @@ export function CartProvider({
     size: string,
     quantity: number
   ) {
-    if (!Number.isInteger(quantity)) return;
+    if (!Number.isSafeInteger(quantity)) return;
 
     if (quantity <= 0) {
       removeFromCart(productId, size);
       return;
     }
 
-    const product = getProductById(productId);
+    const product = getProduct(productId);
 
     if (!product) return;
 
-    setItems((previous) => {
-      const otherQuantity = previous
-        .filter(
-          (item) =>
-            item.productId === productId &&
-            item.size !== size
-        )
-        .reduce(
-          (total, item) => total + item.quantity,
-          0
-        );
+    const available = getSizeStock(product, size);
 
-      const available =
-        product.stock - otherQuantity;
+    if (available <= 0) return;
 
-      if (available <= 0) {
-        return previous.filter(
-          (item) =>
-            !(
-              item.productId === productId &&
-              item.size === size
-            )
-        );
-      }
-
-      return previous.map((item) =>
+    setItems((previous) =>
+      previous.map((item) =>
         item.productId === productId &&
         item.size === size
           ? {
               ...item,
-              quantity: Math.min(
-                quantity,
-                available
-              ),
+              quantity: Math.min(quantity, available),
             }
           : item
-      );
-    });
+      )
+    );
   }
 
   function clearCart() {
@@ -278,6 +240,9 @@ export function CartProvider({
         items,
         cartCount,
         subtotal,
+        loading,
+        hasUnavailableItems,
+        getProduct,
         addToCart,
         removeFromCart,
         updateQuantity,
