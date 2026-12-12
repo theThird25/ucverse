@@ -1,6 +1,6 @@
 
-import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import {
   formatPrice,
@@ -26,12 +26,12 @@ export default function ProductCard({
       >
         {/* Product image */}
         <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-secondary">
-
           <img
             src={product.image}
             alt={product.name}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
+            decoding="async"
+            className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
           />
 
           {/* Availability label */}
@@ -59,7 +59,7 @@ export default function ProductCard({
 
           <h3 className="text-sm font-semibold sm:text-base">
             {product.name}
-          </h3>
+          </h3>f
 
           <p className="text-sm font-medium">
             {formatPrice(product.price)}
