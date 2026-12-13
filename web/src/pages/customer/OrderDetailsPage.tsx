@@ -131,6 +131,7 @@ export default function OrderDetailsPage() {
       !order ||
       !orderId ||
       cancellingRef.current ||
+      order.status !== "PENDING" ||
       !canCancelOrder(order)
     ) {
       return;
@@ -223,7 +224,7 @@ export default function OrderDetailsPage() {
     canContinuePayment(order);
 
   const canCancel =
-    canCancelOrder(order);
+    order.status === "PENDING" && canCancelOrder(order);
 
   const isPickup =
     order.fulfillmentMethod === "PICKUP";
@@ -597,7 +598,7 @@ export default function OrderDetailsPage() {
 
               <div>
                 <p className="text-sm font-semibold">
-                  Campus pickup
+                  {order.pickupPoint || "Campus pickup"}
                 </p>
 
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">

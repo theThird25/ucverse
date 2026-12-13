@@ -8,6 +8,10 @@ import type {
 } from "@/types/server-order.types";
 
 export const orderService = {
+  findCheckout(checkoutId: string) {
+    return apiRequest<ServerOrder>("/orders/checkout/" + encodeURIComponent(checkoutId));
+  },
+
 
   async createOrder(
     data: CreateOrderRequest
@@ -17,6 +21,7 @@ export const orderService = {
       "/orders",
       {
         method: "POST",
+        headers: { "X-Client-Platform": "WEB" },
         body: JSON.stringify(data),
       }
     );

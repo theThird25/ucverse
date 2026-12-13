@@ -9,11 +9,16 @@ import {
   ShoppingBag,
 } from "lucide-react";
 
+import { useCustomerProfile } from "@/hooks/useCustomerProfile";
+import { useQueryClient } from "@tanstack/react-query";
+import { getSizeStock } from "@/lib/product-stock";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { useStudentVerification } from "@/hooks/useStudentVerification";
 
-import { checkoutService } from "@/services/checkout.service";
+import { ApiError } from "@/services/api.service";
+import { orderService } from "@/services/order.service";
+import { checkoutKey, checkoutService } from "@/services/checkout.service";
 
 import {
   formatDeliveryAddress,
@@ -27,23 +32,63 @@ import PaymentSelector from "@/components/checkout/PaymentSelector";
 
 import type {
   CheckoutForm,
-  CheckoutPreview,
 } from "@/types/checkout.types";
 
 export default function CheckoutPage() {
 
   const { user, loading } = useAuth();
+  const navigate = useNavigate();
 
   const {
     items,
     loading: cartLoading,
+    removePurchased,
   } = useCart();
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-  if (loading || cartLoading) {
+  const key = user?.role === "CUSTOMER" ? checkoutKey(user.uid, items) : null;
+  const [recovery, setRecovery] = useState<{ key: string; failed: boolean } | null>(null);
+  const cartReset = useRef(removePurchased);
+  useEffect(() => { cartReset.current = removePurchased; }, [removePurchased]);
+
+  useEffect(() => {
+    if (!key || loading || cartLoading) return;
+    let active = true;
+    async function recover(storageKey: string) {
+      try {
+        const id = localStorage.getItem(storageKey);
+        if (id) {
+          const order = await orderService.findCheckout(id);
+          if (!active) return;
+          if (order.customerId !== user?.uid) throw new Error("Account changed.");
+          localStorage.removeItem(storageKey);
+          cartReset.current(order.items);
+          navigate("/order-confirmation?order=" + encodeURIComponent(order.id), { replace: true });
+          return;
+        }
+      } catch (err) {
+        if (!active) return;
+        if (!(err instanceof ApiError && err.status === 404)) {
+          setRecovery({ key: storageKey, failed: true });
+          return;
+        }
+      }
+      if (active) setRecovery({ key: storageKey, failed: false });
+    }
+    void recover(key);
+    return () => { active = false; };
+  }, [key, loading, cartLoading, navigate, user?.uid]);
+
+  if (recovery?.failed && recovery.key === key) {
+    return <CheckoutNotice title="Unable to check your last checkout."
+      description="Check My Orders before retrying. Your bag is saved."
+      actionLabel="My Orders" actionPath="/account/orders" />;
+  }
+
+  if (loading || cartLoading || (key && recovery?.key !== key)) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <LoaderCircle className="size-8 animate-spin" />
@@ -98,6 +143,7 @@ export default function CheckoutPage() {
   return (
     <CheckoutFormContent
       key={user.uid}
+      uid={user.uid}
       name={user.name}
       email={user.email}
     />
@@ -105,9 +151,11 @@ export default function CheckoutPage() {
 }
 
 function CheckoutFormContent({
+  uid,
   name,
   email,
 }: {
+  uid: string;
   name: string;
   email: string;
 }) {
@@ -116,20 +164,24 @@ function CheckoutFormContent({
 
   const {
     items,
-    clearCart,
+    removePurchased,
+    getProduct,
     hasUnavailableItems,
     loading,
   } = useCart();
 
-  const { canDeliver } = useStudentVerification();
+  const queryClient = useQueryClient();
+  const { profile } = useCustomerProfile();
+  const { canDeliver, loading: checkingDelivery, error: deliveryError, refresh } = useStudentVerification();
 
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const submittingRef = useRef(false);
-  const checkoutId = useRef(crypto.randomUUID());
 
-  const [form, setForm] = useState<CheckoutForm>({
+
+  const [phoneEdited, setPhoneEdited] = useState(false);
+  const [draft, setForm] = useState<CheckoutForm>({
     contact: {
       fullName: name,
       email,
@@ -158,39 +210,17 @@ function CheckoutFormContent({
     acceptedTerms: false,
   });
 
-  useEffect(() => {
-
-    setForm((previous) => {
-
-      if (
-        previous.fulfillmentMethod === "DELIVERY" &&
-        !canDeliver
-      ) {
-        return {
-          ...previous,
-          fulfillmentMethod: "PICKUP",
-          paymentMethod: "CASH_ON_PICKUP",
-        };
-      }
-
-      if (
-        previous.fulfillmentMethod === "DELIVERY" &&
-        previous.paymentMethod !== "ONLINE_PAYMENT"
-      ) {
-        return {
-          ...previous,
-          paymentMethod: "ONLINE_PAYMENT",
-        };
-      }
-
-      return previous;
-    });
-
-  }, [
-    canDeliver,
-    form.fulfillmentMethod,
-    form.paymentMethod,
-  ]);
+  const form: CheckoutForm = {
+    ...draft,
+    contact: {
+      ...draft.contact,
+      contactNumber: phoneEdited ? draft.contact.contactNumber : profile?.contactNumber ?? "",
+    },
+    fulfillmentMethod: draft.fulfillmentMethod,
+    paymentMethod: draft.fulfillmentMethod === "DELIVERY"
+      ? "ONLINE_PAYMENT"
+      : draft.paymentMethod,
+  };
 
   function showError(message: string) {
 
@@ -208,7 +238,11 @@ function CheckoutFormContent({
 
     event.preventDefault();
 
-    if (submittingRef.current) return;
+    if (submittingRef.current || checkingDelivery) return;
+    if (draft.fulfillmentMethod === "DELIVERY" && !canDeliver) {
+      showError("Delivery is unavailable. Select campus pickup to continue.");
+      return;
+    }
 
     setError("");
 
@@ -229,7 +263,7 @@ function CheckoutFormContent({
     }
 
     const phone = form.contact.contactNumber
-      .replace(/[\s-]/g, "");
+      .replace(/[()\s-]/g, "");
 
     if (!/^(09\d{9}|\+639\d{9})$/.test(phone)) {
 
@@ -286,9 +320,16 @@ function CheckoutFormContent({
     try {
 
       const order = await checkoutService.placeOrder(
-        items,
+        items.map(item => {
+          const product = getProduct(item.productId);
+          if (!product) throw new Error("Review the unavailable items in your bag.");
+          return {
+            ...item,
+            expectedPriceCentavos: product.priceCentavos,
+            expectedStock: getSizeStock(product, item.size),
+          };
+        }),
         {
-          checkoutId: checkoutId.current,
 
           fulfillmentMethod:
             form.fulfillmentMethod,
@@ -307,29 +348,19 @@ function CheckoutFormContent({
                 )
               : undefined,
 
+          locationCodes: form.fulfillmentMethod === "DELIVERY" ? {
+            regionCode: form.deliveryAddress.regionCode,
+            provinceCode: form.deliveryAddress.provinceCode,
+            cityCode: form.deliveryAddress.cityCode,
+            barangayCode: form.deliveryAddress.barangayCode,
+          } : undefined,
           notes: form.notes.trim(),
-        }
+        },
+        uid
       );
 
-      const preview: CheckoutPreview = {
-
-        reference: order.reference,
-
-        itemCount: order.items.reduce(
-          (total, item) => total + item.quantity,
-          0
-        ),
-
-        subtotal: order.subtotal,
-
-        fulfillmentMethod:
-          order.fulfillmentMethod,
-
-        paymentMethod:
-          order.paymentMethod,
-      };
-
-      clearCart();
+      removePurchased(order.items);
+      void queryClient.invalidateQueries({ queryKey: ["server-orders"] });
 
       if (
         order.paymentMethod === "ONLINE_PAYMENT" &&
@@ -346,15 +377,10 @@ function CheckoutFormContent({
         return;
       }
 
-      navigate("/order-confirmation", {
-        replace: true,
-        state: {
-          preview,
-          order,
-        },
-      });
+      navigate("/order-confirmation?order=" + encodeURIComponent(order.id), { replace: true });
 
     } catch (err) {
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
 
       showError(
         err instanceof Error
@@ -415,14 +441,40 @@ function CheckoutFormContent({
 
           <CheckoutContact
             contact={form.contact}
-            onChange={(contact) =>
-              setForm((previous) => ({
-                ...previous,
-                contact,
-              }))
-            }
+            onChange={(contact) => {
+              if (contact.contactNumber !== form.contact.contactNumber) setPhoneEdited(true);
+              setForm(previous => ({ ...previous, contact }));
+            }}
           />
 
+          {form.fulfillmentMethod === "DELIVERY" && profile?.location && (
+            <button
+              type="button"
+              className="text-sm font-medium underline"
+              onClick={() => {
+                const location = profile.location;
+                setForm(previous => ({
+                  ...previous,
+                  deliveryAddress: {
+                    ...location,
+                    province: location.provinceName ?? "",
+                    city: location.cityName,
+                    barangay: location.barangayName,
+                    landmark: "",
+                  },
+                }));
+              }}
+            >
+              Use registered address
+            </button>
+          )}
+
+          {deliveryError && (
+            <p role="alert">
+              Unable to confirm delivery eligibility.{" "}
+              <button type="button" className="underline" onClick={() => void refresh()}>Retry</button>
+            </p>
+          )}
           <FulfillmentSelector
             value={form.fulfillmentMethod}
             canDeliver={canDeliver}
@@ -472,6 +524,7 @@ function CheckoutFormContent({
 
               setForm((previous) => ({
                 ...previous,
+                fulfillmentMethod: form.fulfillmentMethod,
                 paymentMethod,
               }));
             }}
@@ -576,6 +629,7 @@ function CheckoutFormContent({
           submitting={submitting}
 
           canSubmit={
+            !checkingDelivery &&
             form.acceptedTerms &&
             !loading &&
             !hasUnavailableItems &&

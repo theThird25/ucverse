@@ -1,6 +1,7 @@
 package com.ucverse.merch.error;
 
 import java.util.LinkedHashMap;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -16,6 +17,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<ErrorBody> handleStatus(ResponseStatusException e) {
+        var status = e.getStatusCode();
+        String message = e.getReason();
+        if (status.is5xxServerError()) {
+            log.error("Request failed with HTTP {}", status.value(), e);
+            message = "The service is temporarily unavailable. Please try again.";
+        } else if (message == null || message.isBlank()) {
+            message = "The request could not be completed.";
+        }
+        return ResponseEntity.status(status).body(new ErrorBody("HTTP_" + status.value(), message, Map.of()));
+    }
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorBody> handleApi(ApiException e) {

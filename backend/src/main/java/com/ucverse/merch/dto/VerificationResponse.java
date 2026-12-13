@@ -17,6 +17,7 @@ public record VerificationResponse(
     String email,
 
     String studentNumber,
+    String contactNumber,
 
     String programme,
 
@@ -63,6 +64,7 @@ public record VerificationResponse(
                 document.getString("email"),
 
                 document.getString("studentNumber"),
+                document.getString("contactNumber"),
 
                 document.getString("programme"),
 

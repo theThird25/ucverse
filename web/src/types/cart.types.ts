@@ -33,5 +33,6 @@ export interface CartContextType {
     quantity: number
   ) => void;
 
+  removePurchased: (lines: CartItem[]) => void;
   clearCart: () => void;
 }

@@ -95,6 +95,9 @@ public class CategoryRepository {
 
                 DocumentReference reference = categories().document(id);
 
+                // Serialize name checks even when the categories collection starts empty.
+                var revision = firestore.collection("counters").document("categoryNames");
+                transaction.get(revision).get();
                 QuerySnapshot existingCategories = transaction.get(categories()).get();
 
                 for (QueryDocumentSnapshot existing : existingCategories.getDocuments()) {
@@ -126,6 +129,7 @@ public class CategoryRepository {
                         "nameLower",
                         normalizedName);
 
+                transaction.set(revision, Map.of("updatedAt", com.google.cloud.firestore.FieldValue.serverTimestamp()));
                 transaction.set(
                         reference,
                         updatedData,

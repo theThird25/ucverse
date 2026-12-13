@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     useEffect,
     useRef,
@@ -232,7 +233,10 @@ export default function SimulatedPaymentScreen({
     submittingRef.current = true;
     setSubmitting(true);
 
+    const attemptKey = ["ucverse-payment", uid, currentOrder.id, request.provider, request.outcome].join(":");
     try {
+      request.requestId = await AsyncStorage.getItem(attemptKey) || request.requestId;
+      await AsyncStorage.setItem(attemptKey, request.requestId);
       await paymentService.simulatePayment(
         currentOrder.id,
         request
@@ -243,6 +247,7 @@ export default function SimulatedPaymentScreen({
           currentOrder.id
         );
 
+      await AsyncStorage.removeItem(attemptKey);
       setCurrentOrder(latest);
 
       pendingRequest.current = null;
@@ -306,6 +311,11 @@ export default function SimulatedPaymentScreen({
         // the payment result remains uncertain.
       }
 
+      if (apiError.status && apiError.status >= 400 && apiError.status < 500 &&
+          apiError.status !== 408 && apiError.status !== 429) {
+        pendingRequest.current = null;
+        await AsyncStorage.removeItem(attemptKey).catch(() => undefined);
+      }
       setError(
         apiError.message ||
         "Unable to confirm the payment result."

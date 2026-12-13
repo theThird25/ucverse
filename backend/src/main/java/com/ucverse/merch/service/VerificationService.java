@@ -22,7 +22,7 @@ public class VerificationService {
 
         public VerificationService(
                         VerificationRepository repository,
-                        @Value("${app.student-id-pattern:^[0-9-]+$}") String studentIdPattern) {
+                        @Value("${app.student-id-pattern:^[0-9]+(-[0-9]+)*$}") String studentIdPattern) {
                 this.repository = repository;
                 this.studentIdPattern = studentIdPattern;
         }
@@ -64,8 +64,7 @@ public class VerificationService {
 
                 String requestId = repository.submit(
                                 principal,
-                                request,
-                                "");
+                                request);
 
                 return VerificationResponse.from(
                                 repository.findById(requestId));

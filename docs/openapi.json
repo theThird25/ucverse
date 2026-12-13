@@ -1,0 +1,3883 @@
+{
+  "info" : {
+    "description" : "Online payments are simulated. Use integer centavos and Firebase ID tokens.",
+    "version" : "1.0.0",
+    "title" : "UCverse Merch Store"
+  },
+  "openapi" : "3.1.0",
+  "servers" : [ {
+    "url" : "/api/v1"
+  } ],
+  "security" : [ {
+    "firebase" : [ ]
+  } ],
+  "components" : {
+    "schemas" : {
+      "AuthUserResponse" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "emailVerified" : {
+            "type" : "boolean"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "uid" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CartItemRequest" : {
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "productId", "size", "quantity" ],
+        "type" : "object"
+      },
+      "CartItemResponse" : {
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "availableStock" : {
+            "type" : "integer"
+          },
+          "image" : {
+            "type" : "string"
+          },
+          "lineTotal" : {
+            "type" : "number"
+          },
+          "lineTotalCentavos" : {
+            "type" : "integer"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "unavailableReason" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          },
+          "unitPriceCentavos" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "CartMergeRequest" : {
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CartItemRequest"
+            }
+          },
+          "mergeId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "mergeId", "items" ],
+        "type" : "object"
+      },
+      "CartQuantityRequest" : {
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "productId", "size", "quantity" ],
+        "type" : "object"
+      },
+      "CartResponse" : {
+        "properties" : {
+          "canCheckout" : {
+            "type" : "boolean"
+          },
+          "customerId" : {
+            "type" : "string"
+          },
+          "itemCount" : {
+            "type" : "integer"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CartItemResponse"
+            }
+          },
+          "subtotal" : {
+            "type" : "number"
+          },
+          "subtotalCentavos" : {
+            "type" : "integer"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "type" : "object"
+      },
+      "CategoryRequest" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
+      "CategoryResponse" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CreateOrderRequest" : {
+        "properties" : {
+          "checkoutId" : {
+            "type" : "string"
+          },
+          "contactNumber" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "string"
+          },
+          "deliveryAddress" : {
+            "type" : "string"
+          },
+          "fulfillmentMethod" : {
+            "enum" : [ "PICKUP", "DELIVERY" ],
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CreateOrderRequest.Line"
+            }
+          },
+          "locationCodes" : {
+            "$ref" : "#/components/schemas/CreateOrderRequest.LocationCodes"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "enum" : [ "CASH_ON_PICKUP", "ONLINE_PAYMENT" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "checkoutId", "fulfillmentMethod", "paymentMethod", "fullName", "contactNumber" ],
+        "type" : "object"
+      },
+      "CreateOrderRequest.Line" : {
+        "properties" : {
+          "expectedPriceCentavos" : {
+            "type" : "integer"
+          },
+          "expectedStock" : {
+            "type" : "integer"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "productId", "size" ],
+        "type" : "object"
+      },
+      "CreateOrderRequest.LocationCodes" : {
+        "properties" : {
+          "barangayCode" : {
+            "type" : "string"
+          },
+          "cityCode" : {
+            "type" : "string"
+          },
+          "provinceCode" : {
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CreateProfileRequest" : {
+        "properties" : {
+          "contactNumber" : {
+            "type" : "string"
+          },
+          "dateOfBirth" : {
+            "type" : "string"
+          },
+          "firstName" : {
+            "type" : "string"
+          },
+          "gender" : {
+            "type" : "string"
+          },
+          "genderDescription" : {
+            "type" : "string"
+          },
+          "lastName" : {
+            "type" : "string"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/CreateProfileRequest.LocationRequest"
+          },
+          "middleName" : {
+            "type" : "string"
+          },
+          "privacyConsent" : {
+            "type" : "boolean"
+          },
+          "studentNumber" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "firstName", "lastName", "username", "contactNumber", "location", "privacyConsent" ],
+        "type" : "object"
+      },
+      "CreateProfileRequest.LocationRequest" : {
+        "properties" : {
+          "barangayCode" : {
+            "type" : "string"
+          },
+          "barangayName" : {
+            "type" : "string"
+          },
+          "cityCode" : {
+            "type" : "string"
+          },
+          "cityName" : {
+            "type" : "string"
+          },
+          "country" : {
+            "type" : "string"
+          },
+          "provinceCode" : {
+            "type" : "string"
+          },
+          "provinceName" : {
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "streetAddress" : {
+            "type" : "string"
+          },
+          "zipCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "country", "regionCode", "regionName", "cityCode", "cityName", "barangayCode", "barangayName", "streetAddress", "zipCode" ],
+        "type" : "object"
+      },
+      "CustomerProfileResponse" : {
+        "properties" : {
+          "contactNumber" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "customerType" : {
+            "type" : "string"
+          },
+          "dateOfBirth" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "emailVerified" : {
+            "type" : "boolean"
+          },
+          "firstName" : {
+            "type" : "string"
+          },
+          "gender" : {
+            "type" : "string"
+          },
+          "genderDescription" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "lastName" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "middleName" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "orderCount" : {
+            "type" : "integer"
+          },
+          "studentNumber" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "verificationStatus" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DashboardResponse" : {
+        "properties" : {
+          "activeProducts" : {
+            "type" : "integer"
+          },
+          "cancelledOrders" : {
+            "type" : "integer"
+          },
+          "completedOrders" : {
+            "type" : "integer"
+          },
+          "generatedAt" : {
+            "type" : "string"
+          },
+          "inactiveProducts" : {
+            "type" : "integer"
+          },
+          "inventoryAlerts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardResponse.InventoryAlert"
+            }
+          },
+          "lowStockProducts" : {
+            "type" : "integer"
+          },
+          "outOfStockProducts" : {
+            "type" : "integer"
+          },
+          "pendingOrders" : {
+            "type" : "integer"
+          },
+          "pendingVerifications" : {
+            "type" : "integer"
+          },
+          "processingOrders" : {
+            "type" : "integer"
+          },
+          "recentOrders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardResponse.RecentOrder"
+            }
+          },
+          "totalCustomers" : {
+            "type" : "integer"
+          },
+          "totalOrders" : {
+            "type" : "integer"
+          },
+          "totalProducts" : {
+            "type" : "integer"
+          },
+          "totalSalesCentavos" : {
+            "type" : "integer"
+          },
+          "verifiedStudents" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "DashboardResponse.InventoryAlert" : {
+        "properties" : {
+          "lowStockThreshold" : {
+            "type" : "integer"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "stock" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "DashboardResponse.RecentOrder" : {
+        "properties" : {
+          "createdAt" : {
+            "type" : "string"
+          },
+          "customerName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "paymentStatus" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "totalCentavos" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "DeliveryDispatchRequest" : {
+        "properties" : {
+          "courierName" : {
+            "type" : "string"
+          },
+          "estimatedDeliveryDate" : {
+            "type" : "string"
+          },
+          "instructions" : {
+            "type" : "string"
+          },
+          "trackingReference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "courierName", "estimatedDeliveryDate" ],
+        "type" : "object"
+      },
+      "ErrorBody" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "fields" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "FulfillmentConfirmationRequest" : {
+        "properties" : {
+          "pickupCode" : {
+            "type" : "string"
+          },
+          "remarks" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "FulfillmentResponse" : {
+        "properties" : {
+          "campus" : {
+            "type" : "string"
+          },
+          "courierName" : {
+            "type" : "string"
+          },
+          "dispatchedAt" : {
+            "type" : "string"
+          },
+          "estimatedDeliveryDate" : {
+            "type" : "string"
+          },
+          "fulfilledAt" : {
+            "type" : "string"
+          },
+          "fulfillmentMethod" : {
+            "type" : "string"
+          },
+          "instructions" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "string"
+          },
+          "orderStatus" : {
+            "type" : "string"
+          },
+          "paymentStatus" : {
+            "type" : "string"
+          },
+          "pickupCode" : {
+            "type" : "string"
+          },
+          "pickupDate" : {
+            "type" : "string"
+          },
+          "pickupLocation" : {
+            "type" : "string"
+          },
+          "preparedAt" : {
+            "type" : "string"
+          },
+          "trackingReference" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InventoryAdjustmentRequest" : {
+        "properties" : {
+          "operation" : {
+            "enum" : [ "STOCK_IN", "STOCK_OUT", "ADJUSTMENT", "SALE", "RETURN" ],
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "productId", "size", "operation", "quantity", "reason" ],
+        "type" : "object"
+      },
+      "InventoryResponse" : {
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "image" : {
+            "type" : "string"
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "lowStockThreshold" : {
+            "type" : "integer"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "sizes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "stock" : {
+            "type" : "integer"
+          },
+          "stockBySize" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer"
+            }
+          },
+          "stockStatus" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InventoryTransactionResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "newStock" : {
+            "type" : "integer"
+          },
+          "operation" : {
+            "type" : "string"
+          },
+          "performedBy" : {
+            "type" : "string"
+          },
+          "previousStock" : {
+            "type" : "integer"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "string"
+          },
+          "orderReference" : {
+            "type" : "string"
+          },
+          "read" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OrderHistoryResponse" : {
+        "properties" : {
+          "date" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OrderItemResponse" : {
+        "properties" : {
+          "image" : {
+            "type" : "string"
+          },
+          "lineTotal" : {
+            "type" : "number"
+          },
+          "lineTotalCentavos" : {
+            "type" : "integer"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          },
+          "unitPriceCentavos" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "OrderResponse" : {
+        "properties" : {
+          "contactNumber" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "customerEmail" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "string"
+          },
+          "customerName" : {
+            "type" : "string"
+          },
+          "customerType" : {
+            "type" : "string"
+          },
+          "deliveryAddress" : {
+            "type" : "string"
+          },
+          "deliveryFee" : {
+            "type" : "number"
+          },
+          "deliveryFeeCentavos" : {
+            "type" : "integer"
+          },
+          "fulfillmentMethod" : {
+            "type" : "string"
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderHistoryResponse"
+            }
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderItemResponse"
+            }
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "type" : "string"
+          },
+          "paymentStatus" : {
+            "type" : "string"
+          },
+          "pickupPoint" : {
+            "type" : "string"
+          },
+          "platform" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "subtotal" : {
+            "type" : "number"
+          },
+          "subtotalCentavos" : {
+            "type" : "integer"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "totalCentavos" : {
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OrderStatusRequest" : {
+        "properties" : {
+          "note" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "SHIPPED", "COMPLETED", "CANCELLED", "PROCESSING", "OUT_FOR_DELIVERY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
+      "PaymentActionRequest" : {
+        "properties" : {
+          "remarks" : {
+            "type" : "string"
+          },
+          "requestId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "requestId" ],
+        "type" : "object"
+      },
+      "PaymentResponse" : {
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "amountCentavos" : {
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "operation" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "string"
+          },
+          "performedBy" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "remarks" : {
+            "type" : "string"
+          },
+          "simulated" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PickupScheduleRequest" : {
+        "properties" : {
+          "campus" : {
+            "type" : "string"
+          },
+          "instructions" : {
+            "type" : "string"
+          },
+          "pickupDate" : {
+            "type" : "string"
+          },
+          "pickupLocation" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "campus", "pickupLocation", "pickupDate" ],
+        "type" : "object"
+      },
+      "ProductRequest" : {
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "image" : {
+            "type" : "string"
+          },
+          "images" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "isFeatured" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "priceCentavos" : {
+            "type" : "integer"
+          },
+          "sizes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "name", "description", "category", "priceCentavos", "image", "images", "sizes", "isActive", "isFeatured" ],
+        "type" : "object"
+      },
+      "ProductResponse" : {
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "image" : {
+            "type" : "string"
+          },
+          "images" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "isFeatured" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "priceCentavos" : {
+            "type" : "integer"
+          },
+          "sizes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "stock" : {
+            "type" : "integer"
+          },
+          "stockBySize" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer"
+            }
+          },
+          "updatedAt" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportResponse" : {
+        "properties" : {
+          "bestSellingProducts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportResponse.ProductSales"
+            }
+          },
+          "customerRegistrations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportResponse.CustomerPoint"
+            }
+          },
+          "endDate" : {
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "type" : "string"
+          },
+          "inventoryAlerts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportResponse.InventoryAlert"
+            }
+          },
+          "orderStatuses" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer"
+            }
+          },
+          "paymentStatuses" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer"
+            }
+          },
+          "sales" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportResponse.SalesPoint"
+            }
+          },
+          "startDate" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/ReportResponse.Summary"
+          },
+          "verificationStatuses" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer"
+            }
+          }
+        },
+        "type" : "object"
+      },
+      "ReportResponse.CustomerPoint" : {
+        "properties" : {
+          "date" : {
+            "type" : "string"
+          },
+          "registrations" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportResponse.InventoryAlert" : {
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "lowStockThreshold" : {
+            "type" : "integer"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "stock" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportResponse.ProductSales" : {
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "revenueCentavos" : {
+            "type" : "integer"
+          },
+          "unitsSold" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportResponse.SalesPoint" : {
+        "properties" : {
+          "date" : {
+            "type" : "string"
+          },
+          "orders" : {
+            "type" : "integer"
+          },
+          "revenueCentavos" : {
+            "type" : "integer"
+          },
+          "unitsSold" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportResponse.Summary" : {
+        "properties" : {
+          "activeProducts" : {
+            "type" : "integer"
+          },
+          "averageOrderValueCentavos" : {
+            "type" : "integer"
+          },
+          "cancelledOrders" : {
+            "type" : "integer"
+          },
+          "completedOrders" : {
+            "type" : "integer"
+          },
+          "deliveryRevenueCentavos" : {
+            "type" : "integer"
+          },
+          "inactiveProducts" : {
+            "type" : "integer"
+          },
+          "lowStockProducts" : {
+            "type" : "integer"
+          },
+          "merchandiseRevenueCentavos" : {
+            "type" : "integer"
+          },
+          "newCustomers" : {
+            "type" : "integer"
+          },
+          "outOfStockProducts" : {
+            "type" : "integer"
+          },
+          "pendingOrders" : {
+            "type" : "integer"
+          },
+          "pendingVerifications" : {
+            "type" : "integer"
+          },
+          "processingOrders" : {
+            "type" : "integer"
+          },
+          "productsSold" : {
+            "type" : "integer"
+          },
+          "totalCustomers" : {
+            "type" : "integer"
+          },
+          "totalOrders" : {
+            "type" : "integer"
+          },
+          "totalProducts" : {
+            "type" : "integer"
+          },
+          "totalRevenueCentavos" : {
+            "type" : "integer"
+          },
+          "totalStock" : {
+            "type" : "integer"
+          },
+          "verifiedStudents" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "SimulatePaymentRequest" : {
+        "properties" : {
+          "outcome" : {
+            "enum" : [ "SUCCESS", "FAILURE" ],
+            "type" : "string"
+          },
+          "provider" : {
+            "enum" : [ "CASH", "GCASH", "MAYA", "CARD" ],
+            "type" : "string"
+          },
+          "requestId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "requestId", "provider", "outcome" ],
+        "type" : "object"
+      },
+      "UpdateProfileRequest" : {
+        "properties" : {
+          "contactNumber" : {
+            "type" : "string"
+          },
+          "dateOfBirth" : {
+            "type" : "string"
+          },
+          "firstName" : {
+            "type" : "string"
+          },
+          "gender" : {
+            "type" : "string"
+          },
+          "genderDescription" : {
+            "type" : "string"
+          },
+          "lastName" : {
+            "type" : "string"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/CreateProfileRequest.LocationRequest"
+          },
+          "middleName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "firstName", "lastName", "contactNumber", "location" ],
+        "type" : "object"
+      },
+      "VerificationRequest" : {
+        "properties" : {
+          "campus" : {
+            "type" : "string"
+          },
+          "programme" : {
+            "type" : "string"
+          },
+          "studentNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "studentNumber" ],
+        "type" : "object"
+      },
+      "VerificationResponse" : {
+        "properties" : {
+          "campus" : {
+            "type" : "string"
+          },
+          "contactNumber" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "string"
+          },
+          "customerName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "programme" : {
+            "type" : "string"
+          },
+          "remarks" : {
+            "type" : "string"
+          },
+          "reviewedAt" : {
+            "type" : "string"
+          },
+          "reviewedBy" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "UNVERIFIED", "PENDING", "VERIFIED", "REJECTED" ],
+            "type" : "string"
+          },
+          "studentNumber" : {
+            "type" : "string"
+          },
+          "submittedAt" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "VerificationReviewRequest" : {
+        "properties" : {
+          "remarks" : {
+            "type" : "string"
+          },
+          "revoke" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "enum" : [ "UNVERIFIED", "PENDING", "VERIFIED", "REJECTED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "firebase" : {
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT",
+        "type" : "http"
+      }
+    }
+  },
+  "paths" : {
+    "/admin/categories" : {
+      "get" : {
+        "operationId" : "AdminCategory_getCategories",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CategoryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminCategory" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/categories/{id}" : {
+      "delete" : {
+        "operationId" : "AdminCategory_deleteCategory",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "204" : {
+            "description" : "No content"
+          }
+        },
+        "tags" : [ "AdminCategory" ],
+        "x-role" : "ADMIN"
+      },
+      "put" : {
+        "operationId" : "AdminCategory_saveCategory",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CategoryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CategoryResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminCategory" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/customers" : {
+      "get" : {
+        "operationId" : "AdminCustomer_getCustomers",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "integer"
+          },
+          "name" : "limit",
+          "in" : "query",
+          "required" : false
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CustomerProfileResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminCustomer" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/customers/{uid}" : {
+      "get" : {
+        "operationId" : "AdminCustomer_getCustomer",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "uid",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerProfileResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminCustomer" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/dashboard" : {
+      "get" : {
+        "operationId" : "AdminDashboard_getDashboard",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DashboardResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminDashboard" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/inventory" : {
+      "get" : {
+        "operationId" : "AdminInventory_getInventory",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InventoryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminInventory" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/inventory/adjustments" : {
+      "post" : {
+        "operationId" : "AdminInventory_adjustStock",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InventoryAdjustmentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InventoryTransactionResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminInventory" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/inventory/low-stock" : {
+      "get" : {
+        "operationId" : "AdminInventory_getLowStock",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InventoryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminInventory" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/inventory/transactions" : {
+      "get" : {
+        "operationId" : "AdminInventory_getTransactions",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "productId",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "integer"
+          },
+          "name" : "limit",
+          "in" : "query",
+          "required" : false
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InventoryTransactionResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminInventory" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/inventory/{productId}" : {
+      "get" : {
+        "operationId" : "AdminInventory_getProductInventory",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "productId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InventoryResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminInventory" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders" : {
+      "get" : {
+        "operationId" : "AdminOrder_getOrders",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OrderResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminOrder" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}" : {
+      "get" : {
+        "operationId" : "AdminOrder_getOrder",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminOrder" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/fulfillment" : {
+      "get" : {
+        "operationId" : "AdminFulfillment_getFulfillment",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FulfillmentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminFulfillment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/fulfillment/confirm" : {
+      "post" : {
+        "operationId" : "AdminFulfillment_confirmFulfillment",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FulfillmentConfirmationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FulfillmentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminFulfillment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/fulfillment/dispatch" : {
+      "post" : {
+        "operationId" : "AdminFulfillment_dispatchDelivery",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeliveryDispatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FulfillmentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminFulfillment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/fulfillment/regenerate-code" : {
+      "post" : {
+        "operationId" : "AdminFulfillment_regeneratePickupCode",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FulfillmentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminFulfillment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/fulfillment/schedule-pickup" : {
+      "post" : {
+        "operationId" : "AdminFulfillment_schedulePickup",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PickupScheduleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FulfillmentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminFulfillment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/payments" : {
+      "get" : {
+        "operationId" : "AdminPayment_getOrderPayments",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PaymentResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminPayment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/payments/confirm-cash" : {
+      "post" : {
+        "operationId" : "AdminPayment_confirmCash",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminPayment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/status" : {
+      "patch" : {
+        "operationId" : "AdminOrder_updateStatus",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrderStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminOrder" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/payments" : {
+      "get" : {
+        "operationId" : "AdminPayment_getAllPayments",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PaymentResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminPayment" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/products" : {
+      "get" : {
+        "operationId" : "AdminProduct_getProducts",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProductResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      },
+      "post" : {
+        "operationId" : "AdminProduct_createProduct",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/products/{id}" : {
+      "delete" : {
+        "operationId" : "AdminProduct_deactivateProduct",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      },
+      "get" : {
+        "operationId" : "AdminProduct_getProduct",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      },
+      "put" : {
+        "operationId" : "AdminProduct_updateProduct",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/products/{id}/activate" : {
+      "patch" : {
+        "operationId" : "AdminProduct_activateProduct",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/products/{id}/deactivate" : {
+      "patch" : {
+        "operationId" : "AdminProduct_markInactive",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/products/{id}/permanent" : {
+      "delete" : {
+        "operationId" : "AdminProduct_deleteProduct",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "204" : {
+            "description" : "No content"
+          }
+        },
+        "tags" : [ "AdminProduct" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/reports" : {
+      "get" : {
+        "operationId" : "AdminReport_getReport",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "startDate",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "endDate",
+          "in" : "query",
+          "required" : false
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminReport" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/test" : {
+      "get" : {
+        "operationId" : "Admin_testAdminAccess",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Admin" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/verifications" : {
+      "get" : {
+        "operationId" : "AdminVerification_getRequests",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/VerificationResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminVerification" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/admin/verifications/{id}/review" : {
+      "patch" : {
+        "operationId" : "AdminVerification_review",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerificationReviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "AdminVerification" ],
+        "x-role" : "ADMIN"
+      }
+    },
+    "/auth/me" : {
+      "get" : {
+        "operationId" : "Auth_getCurrentUser",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthUserResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Auth" ],
+        "x-role" : "AUTHENTICATED"
+      }
+    },
+    "/cart" : {
+      "delete" : {
+        "operationId" : "Cart_clearCart",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Cart" ],
+        "x-role" : "CUSTOMER"
+      },
+      "get" : {
+        "operationId" : "Cart_getCart",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Cart" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/cart/items" : {
+      "delete" : {
+        "operationId" : "Cart_removeItem",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "productId",
+          "in" : "query",
+          "required" : true
+        }, {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "size",
+          "in" : "query",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Cart" ],
+        "x-role" : "CUSTOMER"
+      },
+      "patch" : {
+        "operationId" : "Cart_updateQuantity",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CartQuantityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Cart" ],
+        "x-role" : "CUSTOMER"
+      },
+      "post" : {
+        "operationId" : "Cart_addItem",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CartItemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Cart" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/cart/merge" : {
+      "post" : {
+        "operationId" : "Cart_mergeCart",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CartMergeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Cart" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/categories" : {
+      "get" : {
+        "operationId" : "Category_getCategories",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CategoryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Category" ]
+      }
+    },
+    "/customers/me" : {
+      "get" : {
+        "operationId" : "Customer_getProfile",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerProfileResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Customer" ],
+        "x-role" : "CUSTOMER"
+      },
+      "patch" : {
+        "operationId" : "Customer_updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerProfileResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Customer" ],
+        "x-role" : "CUSTOMER"
+      },
+      "put" : {
+        "operationId" : "Customer_createProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerProfileResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Customer" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/notifications" : {
+      "get" : {
+        "operationId" : "Notification_getNotifications",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/NotificationResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Notification" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/notifications/read-all" : {
+      "patch" : {
+        "operationId" : "Notification_markAllAsRead",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "204" : {
+            "description" : "No content"
+          }
+        },
+        "tags" : [ "Notification" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/notifications/unread-count" : {
+      "get" : {
+        "operationId" : "Notification_getUnreadCount",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "integer"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Notification" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/notifications/{notificationId}/read" : {
+      "patch" : {
+        "operationId" : "Notification_markAsRead",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "notificationId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "204" : {
+            "description" : "No content"
+          }
+        },
+        "tags" : [ "Notification" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/orders" : {
+      "get" : {
+        "operationId" : "Order_getOrders",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OrderResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Order" ],
+        "x-role" : "CUSTOMER"
+      },
+      "post" : {
+        "operationId" : "Order_createOrder",
+        "parameters" : [ {
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "enum" : [ "WEB", "IOS", "ANDROID" ],
+            "type" : "string"
+          },
+          "in" : "header"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Order" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/orders/checkout/{checkoutId}" : {
+      "get" : {
+        "operationId" : "Order_findCheckout",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "checkoutId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Order" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/orders/{orderId}" : {
+      "get" : {
+        "operationId" : "Order_getOrder",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Order" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/orders/{orderId}/cancel" : {
+      "patch" : {
+        "operationId" : "Order_cancelOrder",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Order" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/orders/{orderId}/fulfillment" : {
+      "get" : {
+        "operationId" : "Fulfillment_getFulfillment",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FulfillmentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Fulfillment" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/orders/{orderId}/payments" : {
+      "get" : {
+        "operationId" : "Payment_getPayments",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PaymentResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Payment" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/orders/{orderId}/payments/simulate" : {
+      "post" : {
+        "operationId" : "Payment_simulatePayment",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SimulatePaymentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "Payment" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/products" : {
+      "get" : {
+        "operationId" : "Product_getProducts",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "search",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "category",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "integer"
+          },
+          "name" : "minPrice",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "integer"
+          },
+          "name" : "maxPrice",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "inStock",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "featured",
+          "in" : "query",
+          "required" : false
+        }, {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "sort",
+          "in" : "query",
+          "required" : false
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProductResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Product" ]
+      }
+    },
+    "/products/{id}" : {
+      "get" : {
+        "operationId" : "Product_getProduct",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "id",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Product" ]
+      }
+    },
+    "/psgc/cities-municipalities/{code}/barangays" : {
+      "get" : {
+        "operationId" : "Psgc_getBarangays",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "code",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Psgc" ]
+      }
+    },
+    "/psgc/provinces/{code}/cities-municipalities" : {
+      "get" : {
+        "operationId" : "Psgc_getProvincialCities",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "code",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Psgc" ]
+      }
+    },
+    "/psgc/regions" : {
+      "get" : {
+        "operationId" : "Psgc_getRegions",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Psgc" ]
+      }
+    },
+    "/psgc/regions/{code}/cities-municipalities" : {
+      "get" : {
+        "operationId" : "Psgc_getRegionalCities",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "code",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Psgc" ]
+      }
+    },
+    "/psgc/regions/{code}/provinces" : {
+      "get" : {
+        "operationId" : "Psgc_getProvinces",
+        "parameters" : [ {
+          "schema" : {
+            "type" : "string"
+          },
+          "name" : "code",
+          "in" : "path",
+          "required" : true
+        } ],
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "Psgc" ]
+      }
+    },
+    "/verification" : {
+      "post" : {
+        "operationId" : "StudentVerification_submit",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "StudentVerification" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/verification/eligibility" : {
+      "get" : {
+        "operationId" : "StudentVerification_getEligibility",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "boolean"
+                  }
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "StudentVerification" ],
+        "x-role" : "CUSTOMER"
+      }
+    },
+    "/verification/me" : {
+      "get" : {
+        "operationId" : "StudentVerification_getMyVerification",
+        "responses" : {
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description" : "Request error"
+          },
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description" : "Success"
+          }
+        },
+        "tags" : [ "StudentVerification" ],
+        "x-role" : "CUSTOMER"
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ module.exports = function (api) {
   return {
     presets: [
       [
-        "babel-preset-expo",
+        require.resolve("babel-preset-expo", { paths: [require.resolve("expo/package.json")] }),
         {
           jsxImportSource: "nativewind",
         },

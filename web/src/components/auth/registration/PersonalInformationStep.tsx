@@ -172,6 +172,7 @@ export default function PersonalInformationStep() {
         <Input
           id="dateOfBirth"
           type="date"
+          lang="en-US"
           autoComplete="bday"
           max={new Date().toLocaleDateString("en-CA")}
           className={inputClass}

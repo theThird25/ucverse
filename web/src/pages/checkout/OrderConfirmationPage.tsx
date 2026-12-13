@@ -2,7 +2,7 @@
 import {
   Link,
   Navigate,
-  useLocation,
+  useSearchParams,
 } from "react-router-dom";
 
 import {
@@ -15,21 +15,34 @@ import {
 
 import { formatStorePrice } from "@/lib/product-adapter";
 
-import type {
-  ServerOrder,
-} from "@/types/server-order.types";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { orderService } from "@/services/order.service";
 
 export default function OrderConfirmationPage() {
-  const location = useLocation();
+  const [params] = useSearchParams();
+  const id = params.get("order") ?? "";
+  const { user, loading } = useAuth();
+  const { data: order, isFetching, isError, refetch } = useQuery({
+    queryKey: ["order-confirmation", user?.uid, id],
+    queryFn: () => orderService.getOrder(id),
+    enabled: !!id && user?.role === "CUSTOMER" && !loading,
+    staleTime: 0,
+    retry: 1,
+  });
 
-  const order = (
-    location.state as {
-      order?: ServerOrder;
-    } | null
-  )?.order;
-
-  if (!order) {
-    return <Navigate to="/shop" replace />;
+  if (loading || (!order && isFetching)) {
+    return <div className="page-container py-16">Loading your order...</div>;
+  }
+  if (isError) {
+    return <div className="page-container py-16" role="alert">
+      Unable to refresh your order.{" "}
+      <button className="underline" onClick={() => void refetch()}>Retry</button>{" or "}
+      <Link className="underline" to="/account/orders">open My Orders</Link>.
+    </div>;
+  }
+  if (!order || order.customerId !== user?.uid) {
+    return <Navigate to="/account/orders" replace />;
   }
 
   const isPickup =
@@ -67,8 +80,7 @@ export default function OrderConfirmationPage() {
 
           <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-muted-foreground">
             Your UCverse order has been successfully
-            placed. You can monitor its status through
-            your account.
+            placed. Keep your reference for pickup. Check My Orders for updates. We do not send order emails.
           </p>
 
         </div>
@@ -101,6 +113,8 @@ export default function OrderConfirmationPage() {
               </span>
               <span className="text-right font-medium">
                 {order.customerName}
+                <span className="block break-all text-xs">{order.customerEmail}</span>
+                <span className="block text-xs">{order.contactNumber}</span>
               </span>
             </div>
 
@@ -141,7 +155,7 @@ export default function OrderConfirmationPage() {
               <span className="font-medium">
                 {isCash
                   ? "Cash on pickup"
-                  : "Online payment"}
+                  : "Simulated online payment"}
               </span>
             </div>
 
@@ -262,24 +276,23 @@ export default function OrderConfirmationPage() {
 
         </div>
 
-        {isPickup && isCash && (
+        {isPickup && order.status !== "CANCELLED" && order.status !== "COMPLETED" && (
           <div className="mt-6 rounded-xl border bg-secondary/40 p-5">
 
             <p className="text-sm font-semibold">
-              Campus pickup instructions
+              {order.pickupPoint || "Campus pickup instructions"}
             </p>
 
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
               Wait until your order is ready for
-              pickup. Present your order reference
-              and prepare the required payment
-              when collecting your merchandise.
+              pickup. Present your order reference when collecting your merchandise.
+              {isCash && order.paymentStatus !== "PAID" && " Please prepare your cash payment."}
             </p>
 
           </div>
         )}
 
-        {!isCash && order.paymentStatus !== "PAID" && (
+        {!isCash && order.status === "PENDING" && ["UNPAID", "FAILED"].includes(order.paymentStatus) && (
           <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
 
             <p className="text-sm font-semibold">
@@ -288,7 +301,8 @@ export default function OrderConfirmationPage() {
 
             <p className="mt-2 text-xs">
               Your online payment has not yet been
-              confirmed.
+              confirmed.{" "}
+              <Link className="underline" to={"/payment/" + encodeURIComponent(order.id)}>Continue simulated payment</Link>
             </p>
 
           </div>

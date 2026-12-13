@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 import {
@@ -24,11 +23,10 @@ import { toast } from "sonner";
 
 import {
   useStoreProduct,
-} from "@/hooks/useStoreProduct";
-
-import {
   useStoreProducts,
 } from "@/hooks/useStoreProducts";
+
+import { useCart } from "@/hooks/useCart";
 
 import {
   formatStorePrice,
@@ -46,23 +44,17 @@ import type {
   StoreProduct,
 } from "@/types/storefront.types";
 
-import ProductImageGallery from
-  "@/components/store/ProductImageGallery";
+import ProductImageGallery from "@/components/store/ProductImageGallery";
 
-import ProductSizeSelector from
-  "@/components/store/ProductSizeSelector";
+import ProductSizeSelector from "@/components/store/ProductSizeSelector";
 
-import ProductQuantitySelector from
-  "@/components/store/ProductQuantitySelector";
+import ProductQuantitySelector from "@/components/store/ProductQuantitySelector";
 
-import ProductDetailsSkeleton from
-  "@/components/store/ProductDetailsSkeleton";
+import ProductDetailsSkeleton from "@/components/store/ProductDetailsSkeleton";
 
-import ProductGrid from
-  "@/components/store/ProductGrid";
+import ProductGrid from "@/components/store/ProductGrid";
 
-import ProductGridSkeleton from
-  "@/components/store/ProductGridSkeleton";
+import ProductGridSkeleton from "@/components/store/ProductGridSkeleton";
 
 const FAVORITES_KEY = "ucverse-favourites";
 
@@ -79,11 +71,15 @@ function readFavorites(): string[] {
       return [];
     }
 
-    return parsed.filter(
-      (value): value is string =>
-        typeof value === "string"
-    );
-
+    return [
+      ...new Set(
+        parsed.filter(
+          (value): value is string =>
+            typeof value === "string" &&
+            value.trim().length > 0
+        )
+      ),
+    ];
   } catch {
     return [];
   }
@@ -104,8 +100,12 @@ function RelatedProducts({
   });
 
   const relatedProducts = products
-    .filter(item => item.id !== product.id)
-    .slice(0, 4);
+    .filter(
+      (item) =>
+        item.id !== product.id &&
+        item.isActive
+    )
+    .slice(0, 3);
 
   if (
     error ||
@@ -132,7 +132,9 @@ function RelatedProducts({
         </div>
 
         <Link
-          to={`/shop?category=${encodeURIComponent(product.category)}`}
+          to={`/shop?category=${encodeURIComponent(
+            product.category
+          )}`}
           className="inline-flex items-center gap-2 text-sm font-medium underline underline-offset-4"
         >
           View collection
@@ -143,13 +145,9 @@ function RelatedProducts({
       </div>
 
       {loading ? (
-
-        <ProductGridSkeleton count={4} />
-
+        <ProductGridSkeleton count={3} />
       ) : (
-
         <ProductGrid products={relatedProducts} />
-
       )}
 
     </section>
@@ -161,11 +159,15 @@ function ProductDetailsContent({
 }: {
   product: StoreProduct;
 }) {
+  const { addToCart } = useCart();
+
   const [selectedSize, setSelectedSize] =
     useState(() => getDefaultSize(product));
 
-  const [requestedQuantity, setRequestedQuantity] =
-    useState(1);
+  const [
+    requestedQuantity,
+    setRequestedQuantity,
+  ] = useState(1);
 
   const [favorite, setFavorite] =
     useState(() =>
@@ -213,6 +215,53 @@ function ProductDetailsContent({
     setRequestedQuantity(1);
   }
 
+  function handleAddToCart() {
+    if (!product.isActive) {
+      toast.error(
+        "This product is no longer available."
+      );
+      return;
+    }
+
+    if (soldOut) {
+      toast.error(
+        "This product is currently sold out."
+      );
+      return;
+    }
+
+    if (!selectedSize) {
+      toast.error(
+        "Please select a size."
+      );
+      return;
+    }
+
+    if (!validSelection) {
+      toast.error(
+        "Please select a valid size and quantity."
+      );
+      return;
+    }
+
+    const added = addToCart(
+      product,
+      selectedSize,
+      quantity
+    );
+
+    if (!added) {
+      toast.error(
+        "Unable to add this item. Please check the available stock."
+      );
+      return;
+    }
+
+    toast.success(
+      `${product.name} added to your bag.`
+    );
+  }
+
   function toggleFavorite() {
     const favorites = readFavorites();
 
@@ -220,11 +269,9 @@ function ProductDetailsContent({
       favorites.includes(product.id);
 
     const nextFavorites = alreadyFavorite
-
       ? favorites.filter(
-          id => id !== product.id
+          (id) => id !== product.id
         )
-
       : [...favorites, product.id];
 
     try {
@@ -240,7 +287,6 @@ function ProductDetailsContent({
           ? "Removed from favorites."
           : "Added to favorites."
       );
-
     } catch {
       toast.error(
         "Unable to update favorites."
@@ -277,7 +323,9 @@ function ProductDetailsContent({
         <ChevronRight className="size-3" />
 
         <Link
-          to={`/shop?category=${encodeURIComponent(product.category)}`}
+          to={`/shop?category=${encodeURIComponent(
+            product.category
+          )}`}
           className="capitalize hover:text-foreground"
         >
           {product.category.replaceAll("-", " ")}
@@ -314,39 +362,31 @@ function ProductDetailsContent({
           <div>
 
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-
               {product.category.replaceAll("-", " ")}
-
             </p>
 
             <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl xl:text-5xl">
-
               {product.name}
-
             </h1>
 
             <p className="mt-5 text-2xl font-medium tracking-tight">
-
               {formatStorePrice(product.price)}
-
             </p>
 
             {product.isFeatured && (
               <span className="mt-3 inline-block rounded-full border px-3 py-1 text-xs">
-
                 Featured merchandise
-
               </span>
             )}
 
           </div>
 
           <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground sm:text-base">
-
             {product.description ||
               "University merchandise from UCverse."}
-
           </p>
+
+          {/* Size selection */}
 
           <div className="border-t pt-6">
 
@@ -386,9 +426,7 @@ function ProductDetailsContent({
                 <CheckCircle2 className="size-4 shrink-0" />
 
                 {availableStock <= 5
-
                   ? `Only ${availableStock} left in size ${selectedSize}`
-
                   : `${availableStock} available in size ${selectedSize}`}
 
               </div>
@@ -408,31 +446,32 @@ function ProductDetailsContent({
           ) : (
 
             <p className="text-sm text-muted-foreground">
-
               Select a size to check availability.
-
             </p>
 
           )}
 
-          {/* Quantity */}
+          {/* Quantity selection */}
 
           <ProductQuantitySelector
             quantity={quantity}
             maximum={maximumQuantity}
-            disabled={!selectedSize || soldOut}
+            disabled={
+              !selectedSize ||
+              soldOut ||
+              maximumQuantity <= 0
+            }
             onChange={setRequestedQuantity}
           />
 
           {/* Selected item subtotal */}
 
           {validSelection && (
+
             <div className="flex items-center justify-between border-t pt-4 text-sm">
 
               <span className="text-muted-foreground">
-
                 Subtotal
-
               </span>
 
               <span className="font-semibold">
@@ -445,6 +484,7 @@ function ProductDetailsContent({
               </span>
 
             </div>
+
           )}
 
           {/* Purchase and favorite actions */}
@@ -453,20 +493,21 @@ function ProductDetailsContent({
 
             <button
               type="button"
-              disabled
-              className="inline-flex min-h-14 flex-1 cursor-not-allowed items-center justify-center gap-3 rounded-md bg-foreground px-5 text-sm font-medium text-background opacity-50"
+              disabled={
+                !product.isActive ||
+                !validSelection ||
+                soldOut
+              }
+              onClick={handleAddToCart}
+              className="inline-flex min-h-14 flex-1 items-center justify-center gap-3 rounded-md bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
 
               <ShoppingBag className="size-5" />
 
               {soldOut
-
                 ? "Sold out"
-
                 : !selectedSize
-
                   ? "Select a size"
-
                   : "Add to bag"}
 
             </button>
@@ -496,15 +537,17 @@ function ProductDetailsContent({
           </div>
 
           {!soldOut && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
 
-              Shopping bag integration is currently
-              being completed.
+            <Link
+              to="/cart"
+              className="block text-center text-xs font-medium underline underline-offset-4"
+            >
+              View shopping bag
+            </Link>
 
-            </p>
           )}
 
-          {/* Fulfilment information */}
+          {/* Fulfillment information */}
 
           <div className="space-y-5 border-t pt-6">
 
@@ -515,16 +558,12 @@ function ProductDetailsContent({
               <div>
 
                 <p className="text-sm font-medium">
-
                   Campus pickup
-
                 </p>
 
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-
-                  Available to eligible customers with
+                  Available to customers with
                   verified email addresses.
-
                 </p>
 
               </div>
@@ -538,16 +577,12 @@ function ProductDetailsContent({
               <div>
 
                 <p className="text-sm font-medium">
-
                   Delivery
-
                 </p>
 
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-
                   Available to verified UC students.
                   Eligibility is checked during checkout.
-
                 </p>
 
               </div>
@@ -556,7 +591,7 @@ function ProductDetailsContent({
 
           </div>
 
-          {/* Product details */}
+          {/* Additional product information */}
 
           <div className="border-t">
 
@@ -581,7 +616,8 @@ function ProductDetailsContent({
 
                 <p className="capitalize">
 
-                  Category: {product.category}
+                  Category:{" "}
+                  {product.category.replaceAll("-", " ")}
 
                 </p>
 
@@ -601,7 +637,7 @@ function ProductDetailsContent({
 
               <div className="mt-4 space-y-2">
 
-                {product.sizes.map(size => (
+                {product.sizes.map((size) => (
 
                   <div
                     key={size}
@@ -613,9 +649,7 @@ function ProductDetailsContent({
                     <span className="text-muted-foreground">
 
                       {getSizeStock(product, size) > 0
-
                         ? `${getSizeStock(product, size)} available`
-
                         : "Sold out"}
 
                     </span>
@@ -633,6 +667,8 @@ function ProductDetailsContent({
         </div>
 
       </div>
+
+      {/* Related merchandise */}
 
       <RelatedProducts product={product} />
 
@@ -666,16 +702,12 @@ export default function ProductDetailsPage() {
           <PackageSearch className="mx-auto mb-6 size-14 text-muted-foreground" />
 
           <h1 className="text-3xl font-semibold tracking-tight">
-
             Product not found.
-
           </h1>
 
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-
             This merchandise may have been removed,
             deactivated or is no longer available.
-
           </p>
 
           <Link
@@ -704,15 +736,11 @@ export default function ProductDetailsPage() {
           <CircleAlert className="mx-auto mb-6 size-12 text-muted-foreground" />
 
           <h1 className="text-2xl font-semibold">
-
             Unable to load product.
-
           </h1>
 
           <p className="mt-3 text-sm text-muted-foreground">
-
             Please check your connection and try again.
-
           </p>
 
           <button
@@ -736,9 +764,7 @@ export default function ProductDetailsPage() {
             to="/shop"
             className="mt-5 block text-sm underline underline-offset-4"
           >
-
             Return to shop
-
           </Link>
 
         </div>

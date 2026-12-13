@@ -4,20 +4,38 @@ import {
   useState,
 } from "react";
 
-import type { ReactNode } from "react";
+import type {
+  ReactNode,
+} from "react";
 
-import { onIdTokenChanged } from "firebase/auth";
+import {
+  onIdTokenChanged,
+} from "firebase/auth";
 
 import { auth } from "@/lib/firebase";
-import { authService } from "@/services/auth.service";
 
-import type { AuthUser } from "@/types/auth.types";
+import {
+  authService,
+} from "@/services/auth.service";
+
+import {
+  getAuthErrorMessage,
+} from "@/lib/auth-errors";
+
+import type {
+  AuthUser,
+} from "@/types/auth.types";
 
 interface AuthContextValue {
   user: AuthUser | null;
+
   loading: boolean;
+
   error: string | null;
+
   logout: () => Promise<void>;
+
+  refreshUser: () => Promise<void>;
 }
 
 export const AuthContext =
@@ -33,32 +51,82 @@ export function AuthProvider({
   const [user, setUser] =
     useState<AuthUser | null>(null);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] =
+    useState(true);
 
   const [error, setError] =
     useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+
     let revision = 0;
+    let resolvedUid: string | null = null;
 
     const unsubscribe = onIdTokenChanged(
       auth,
+
       async (firebaseUser) => {
         const currentRevision = ++revision;
 
-        setLoading(true);
+        if (!active) {
+          return;
+        }
+
         setError(null);
 
+        if (!firebaseUser) {
+          resolvedUid = null;
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+
+        setUser((previous) =>
+          previous?.uid === firebaseUser.uid
+            ? previous
+            : null
+        );
+
+        if (resolvedUid !== firebaseUser.uid) {
+          resolvedUid = null;
+          setLoading(true);
+        }
+
         try {
-          if (!firebaseUser) {
-            setUser(null);
+          const role =
+            await authService.getRole(
+              firebaseUser
+            );
+
+          if (
+            !active ||
+            currentRevision !== revision ||
+            auth.currentUser?.uid !==
+              firebaseUser.uid
+          ) {
             return;
           }
 
-          const role =
-            await authService.getRole(firebaseUser);
+          resolvedUid = firebaseUser.uid;
+          setUser({
+            uid: firebaseUser.uid,
 
+            email:
+              firebaseUser.email ?? "",
+
+            name:
+              firebaseUser.displayName ?? "",
+
+            emailVerified:
+              firebaseUser.emailVerified,
+
+            role,
+          });
+
+          setError(null);
+
+        } catch (sessionError) {
           if (
             !active ||
             currentRevision !== revision
@@ -66,23 +134,13 @@ export function AuthProvider({
             return;
           }
 
-          setUser({
-            uid: firebaseUser.uid,
-            email: firebaseUser.email ?? "",
-            name: firebaseUser.displayName ?? "",
-            emailVerified: firebaseUser.emailVerified,
-            role,
-          });
-        } catch {
-          if (
-            active &&
-            currentRevision === revision
-          ) {
-            setUser(null);
-            setError(
-              "Unable to verify your session."
-            );
-          }
+          resolvedUid = null;
+          setUser(null);
+
+          setError(
+            getAuthErrorMessage(sessionError)
+          );
+
         } finally {
           if (
             active &&
@@ -91,14 +149,63 @@ export function AuthProvider({
             setLoading(false);
           }
         }
+      },
+
+      (sessionError) => {
+        if (!active) {
+          return;
+        }
+
+        revision += 1;
+        resolvedUid = null;
+        setUser(null);
+
+        setError(
+          getAuthErrorMessage(sessionError)
+        );
+
+        setLoading(false);
       }
     );
 
     return () => {
       active = false;
+
+      revision += 1;
+
       unsubscribe();
     };
   }, []);
+
+  async function refreshUser(): Promise<void> {
+    setError(null);
+
+    try {
+      await authService.refreshSession();
+
+    } catch (sessionError) {
+      setError(
+        getAuthErrorMessage(sessionError)
+      );
+
+      throw sessionError;
+    }
+  }
+
+  async function logout(): Promise<void> {
+    setError(null);
+
+    try {
+      await authService.logout();
+
+    } catch (sessionError) {
+      setError(
+        getAuthErrorMessage(sessionError)
+      );
+
+      throw sessionError;
+    }
+  }
 
   return (
     <AuthContext.Provider
@@ -106,7 +213,8 @@ export function AuthProvider({
         user,
         loading,
         error,
-        logout: authService.logout,
+        logout,
+        refreshUser,
       }}
     >
       {children}

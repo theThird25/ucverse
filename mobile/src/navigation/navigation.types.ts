@@ -6,7 +6,7 @@ export type MainTabParamList = {
   Home: undefined;
   Shop: { category?: string } | undefined;
   Cart: undefined;
-  Account: undefined;
+  Account: { ordersAt?: number } | undefined;
 };
 
 export type RootStackParamList = {

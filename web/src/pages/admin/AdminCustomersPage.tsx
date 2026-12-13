@@ -506,7 +506,7 @@ function CustomerDetails({
         </p>
 
         <Link
-          to="/admin/verification"
+          to={"/admin/verification?customer=" + encodeURIComponent(customer.id)}
           className="mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-3 text-xs font-semibold hover:bg-secondary"
         >
 
@@ -828,6 +828,7 @@ export default function AdminCustomersPage() {
         customer.email,
 
         customer.username,
+        customer.studentNumber,
 
       ]
         .filter(Boolean)
@@ -1120,7 +1121,7 @@ export default function AdminCustomersPage() {
                     setPage(1);
 
                   }}
-                  placeholder="Search name or email..."
+                  placeholder="Search name, email or student ID..."
                   className="h-11 w-full rounded-lg border bg-background pl-10 pr-3 text-sm"
                 />
 

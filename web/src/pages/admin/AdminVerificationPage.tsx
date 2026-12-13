@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 
 import {
@@ -17,6 +18,8 @@ import type {
 } from "@/services/verification.service";
 
 export default function AdminVerificationPage() {
+  const [params, setParams] = useSearchParams();
+  const customerId = params.get("customer");
   const [requests, setRequests] =
     useState<VerificationRecord[]>([]);
 
@@ -101,6 +104,7 @@ export default function AdminVerificationPage() {
 
   const filteredRequests = requests.filter(
     (request) =>
+      (!customerId || request.customerId === customerId) &&
       [
         request.customerName,
         request.email,
@@ -117,7 +121,7 @@ export default function AdminVerificationPage() {
   ) {
     if (
       !selected ||
-      selected.status !== "PENDING" ||
+      (selected.status !== "PENDING" && !(decision === "REJECTED" && selected.status === "VERIFIED")) ||
       saving
     ) {
       return;
@@ -131,7 +135,7 @@ export default function AdminVerificationPage() {
     const confirmed = window.confirm(
       decision === "VERIFIED"
         ? "Approve this student application?"
-        : "Reject this student application?"
+        : selected.status === "VERIFIED" ? "Revoke this student verification?" : "Reject this student application?"
     );
 
     if (!confirmed) return;
@@ -144,7 +148,8 @@ export default function AdminVerificationPage() {
       const updated = await verificationService.review(
         selected.id,
         decision,
-        remarks.trim()
+        remarks.trim(),
+        selected.status === "VERIFIED"
       );
 
       setRequests((current) =>
@@ -156,7 +161,7 @@ export default function AdminVerificationPage() {
       setNotice(
         decision === "VERIFIED"
           ? "Student application approved."
-          : "Student application rejected."
+          : selected.status === "VERIFIED" ? "Verification revoked." : "Student application rejected."
       );
 
       setSelectedId(null);
@@ -250,6 +255,7 @@ export default function AdminVerificationPage() {
 
         <div className="flex flex-wrap gap-3 border-b p-5">
 
+          {customerId && <button className="text-sm underline" onClick={() => setParams({})}>Show all customers</button>}
           <input
             aria-label="Search applications"
             value={search}
@@ -331,7 +337,7 @@ export default function AdminVerificationPage() {
                       </p>
 
                       <p className="text-xs text-muted-foreground">
-                        {request.email}
+                        {request.email} {request.contactNumber}
                       </p>
                     </td>
 
@@ -370,7 +376,7 @@ export default function AdminVerificationPage() {
                         disabled={saving}
                         onClick={() => {
                           setSelectedId(request.id);
-                          setRemarks(request.remarks ?? "");
+                          setRemarks(request.status === "VERIFIED" ? "" : request.remarks ?? "");
                           setError("");
                         }}
                         className="rounded-lg border px-3 py-2 text-xs"
@@ -464,7 +470,7 @@ export default function AdminVerificationPage() {
               value={remarks}
               maxLength={1000}
               disabled={
-                saving || selected.status !== "PENDING"
+                saving || selected.status === "REJECTED"
               }
               onChange={(event) =>
                 setRemarks(event.target.value)
@@ -475,6 +481,18 @@ export default function AdminVerificationPage() {
 
           </label>
 
+          {selected.reviewedAt && (
+            <p className="text-sm text-muted-foreground">
+              Reviewed by {selected.reviewedBy || "administrator"} on {new Date(selected.reviewedAt).toLocaleString()}
+              {selected.remarks && " - " + selected.remarks}
+            </p>
+          )}
+          {selected.status === "VERIFIED" && (
+            <button type="button" disabled={saving || !remarks.trim()} onClick={() => review("REJECTED")}
+              className="rounded-lg bg-red-700 px-5 py-3 text-sm font-medium text-white disabled:opacity-50">
+              Revoke verification
+            </button>
+          )}
           {selected.status === "PENDING" && (
             <>
               <p className="text-sm text-muted-foreground">

@@ -71,18 +71,6 @@ public class PaymentService {
                 request);
     }
 
-    public PaymentResponse refundPayment(
-            AuthPrincipal principal,
-            String orderId,
-            PaymentActionRequest request) {
-
-        requireAdmin(principal);
-
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "Refunds are outside the scope of UCverse.");
-    }
-
     public List<PaymentResponse> getOrderPayments(
             AuthPrincipal principal,
             String orderId) {

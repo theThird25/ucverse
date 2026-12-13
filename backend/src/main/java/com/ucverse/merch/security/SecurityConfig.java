@@ -82,7 +82,11 @@ public class SecurityConfig {
 
                                                 .requestMatchers(
                                                                 "/api/v1/customers",
-                                                                "/api/v1/customers/**")
+                                                                "/api/v1/customers/**",
+                                                                "/api/v1/verification",
+                                                                "/api/v1/verification/**",
+                                                                "/api/v1/notifications",
+                                                                "/api/v1/notifications/**")
                                                 .hasRole("CUSTOMER")
 
                                                 // Shopping cart endpoints

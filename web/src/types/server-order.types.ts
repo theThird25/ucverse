@@ -25,6 +25,20 @@ export type ServerFulfillmentMethod =
 
 export interface CreateOrderRequest {
   checkoutId: string;
+  locationCodes?: {
+    regionCode?: string;
+    provinceCode?: string;
+    cityCode?: string;
+    barangayCode?: string;
+  };
+  customerId?: string;
+  items?: {
+    productId: string;
+    size: string;
+    quantity: number;
+    expectedPriceCentavos: number;
+    expectedStock: number;
+  }[];
   fulfillmentMethod: ServerFulfillmentMethod;
   paymentMethod: ServerPaymentMethod;
   fullName: string;
@@ -56,6 +70,9 @@ export interface ServerOrder {
   reference: string;
 
   customerId: string;
+  pickupPoint?: string | null;
+  customerType?: string | null;
+  platform?: string | null;
   customerName: string;
   customerEmail: string;
   contactNumber: string;

@@ -42,6 +42,7 @@ export interface ServerOrder {
   id: string;
   reference: string;
   customerId: string;
+  pickupPoint?: string | null;
   customerName: string;
   customerEmail: string;
   contactNumber: string;

@@ -34,9 +34,13 @@ public class OrderService {
 
     public OrderResponse createOrder(
             AuthPrincipal principal,
-            CreateOrderRequest request) {
+            CreateOrderRequest request, String platform) {
 
         requireCustomer(principal);
+
+        if (request.customerId() != null && !principal.uid().equals(request.customerId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Your account changed. Review your order.");
+        }
 
         if (!principal.emailVerified()) {
             throw new ResponseStatusException(
@@ -46,7 +50,7 @@ public class OrderService {
 
         if (request.contactNumber() == null
                 || !request.contactNumber()
-                        .trim()
+                        .replaceAll("[()\\s-]", "")
                         .matches("^(\\+63|0)9[0-9]{9}$")) {
 
             throw new ResponseStatusException(
@@ -66,7 +70,7 @@ public class OrderService {
 
         return repository.createOrder(
                 principal,
-                request);
+                request, platform);
     }
 
     private void validateFulfillment(
@@ -106,6 +110,12 @@ public class OrderService {
 
         return repository.getCustomerOrders(
                 principal.uid());
+    }
+
+    public OrderResponse findCheckout(AuthPrincipal principal, String checkoutId) {
+        requireCustomer(principal);
+        validateOrderId(checkoutId);
+        return repository.findCheckout(principal.uid(), checkoutId);
     }
 
     public OrderResponse getCustomerOrder(

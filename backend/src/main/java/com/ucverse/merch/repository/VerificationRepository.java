@@ -140,9 +140,7 @@ public class VerificationRepository {
 
             AuthPrincipal principal,
 
-            VerificationRequest request,
-
-            String documentPath
+            VerificationRequest request
 
     ) {
 
@@ -240,6 +238,7 @@ public class VerificationRepository {
                             principal.email()
                     );
 
+                    verification.put("contactNumber", customer.getString("contactNumber"));
                     verification.put(
                             "studentNumber",
                             request.studentNumber().trim()
@@ -247,18 +246,14 @@ public class VerificationRepository {
 
                     verification.put(
                             "programme",
-                            request.programme().trim()
+                            request.programme() == null ? "" : request.programme().trim()
                     );
 
                     verification.put(
                             "campus",
-                            request.campus().trim()
+                            request.campus() == null ? "" : request.campus().trim()
                     );
 
-                    verification.put(
-                            "documentPath",
-                            documentPath
-                    );
 
                     verification.put(
                             "status",
@@ -288,7 +283,7 @@ public class VerificationRepository {
 
                     customerUpdates.put(
                             "customerType",
-                            "UC_STUDENT"
+                            "NON_UC"
                     );
 
                     customerUpdates.put(
@@ -296,6 +291,7 @@ public class VerificationRepository {
                             "PENDING"
                     );
 
+                    customerUpdates.put("studentNumber", request.studentNumber().trim());
                     customerUpdates.put(
                             "verificationRequestId",
                             verificationRef.getId()
@@ -393,9 +389,11 @@ public class VerificationRepository {
                                 "status"
                             );
 
-                    if (!"PENDING".equals(
-                            currentStatus
-                    )) {
+                    boolean revoke = Boolean.TRUE.equals(request.revoke());
+                    if (revoke && request.status() != StudentVerificationStatus.REJECTED) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid revocation.");
+                    }
+                    if (!(revoke ? "VERIFIED" : "PENDING").equals(currentStatus)) {
 
                         throw new ResponseStatusException(
                                 HttpStatus.CONFLICT,
@@ -439,7 +437,7 @@ public class VerificationRepository {
                             customer.getString(
                                 "verificationRequestId"
                             )
-                        ) || !"PENDING".equals(
+                        ) || !currentStatus.equals(
                             customer.getString(
                                 "verificationStatus"
                             )
@@ -453,6 +451,40 @@ public class VerificationRepository {
 
                     Timestamp now = Timestamp.now();
 
+                    if (request.status() == StudentVerificationStatus.VERIFIED) {
+                        String number = verification.getString("studentNumber");
+                        if (number == null || number.isBlank()) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student number is missing.");
+                        }
+                        // Include legacy verified profiles and serialize competing approvals.
+                        var matches = transaction.get(customers().whereEqualTo("studentNumber", number)).get();
+                        for (var match : matches.getDocuments()) {
+                            if (!customerId.equals(match.getId())
+                                    && "VERIFIED".equals(match.getString("verificationStatus"))) {
+                                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                        "This student number is already verified for another account.");
+                            }
+                        }
+                        String key = java.util.UUID.nameUUIDFromBytes(number.getBytes(
+                                java.nio.charset.StandardCharsets.UTF_8)).toString();
+                        var claim = firestore.collection("verifiedStudentNumbers").document(key);
+                        var owner = transaction.get(claim).get();
+                        if (owner.exists() && !customerId.equals(owner.getString("customerId"))) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                    "This student number is already verified for another account.");
+                        }
+                        transaction.set(claim, Map.of("customerId", customerId));
+                    }
+                    if (revoke) {
+                        String number = verification.getString("studentNumber");
+                        if (number != null && !number.isBlank()) {
+                            String key = java.util.UUID.nameUUIDFromBytes(number.getBytes(
+                                    java.nio.charset.StandardCharsets.UTF_8)).toString();
+                            var claim = firestore.collection("verifiedStudentNumbers").document(key);
+                            var owner = transaction.get(claim).get();
+                            if (customerId.equals(owner.getString("customerId"))) transaction.delete(claim);
+                        }
+                    }
                     String newStatus =
                             request.status().name();
 
@@ -464,6 +496,11 @@ public class VerificationRepository {
                     Map<String, Object> verificationUpdates =
                             new HashMap<>();
 
+                    if (revoke) {
+                        verificationUpdates.put("approvedAt", verification.getTimestamp("reviewedAt"));
+                        verificationUpdates.put("approvedBy", verification.getString("reviewedBy"));
+                        verificationUpdates.put("approvalRemarks", verification.getString("remarks"));
+                    }
                     verificationUpdates.put(
                             "status",
                             newStatus

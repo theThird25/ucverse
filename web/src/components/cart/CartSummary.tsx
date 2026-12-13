@@ -1,14 +1,16 @@
-
 import { Link } from "react-router-dom";
 
 import {
   ArrowRight,
+  CircleAlert,
+  RefreshCw,
   ShieldCheck,
   Store,
   Truck,
 } from "lucide-react";
 
 import { useCart } from "@/hooks/useCart";
+import { useStoreProducts } from "@/hooks/useStoreProducts";
 import { formatStorePrice } from "@/lib/product-adapter";
 
 export default function CartSummary() {
@@ -19,16 +21,30 @@ export default function CartSummary() {
     hasUnavailableItems,
   } = useCart();
 
+  const {
+    error,
+    refreshing,
+    refresh,
+  } = useStoreProducts();
+
+  const checking =
+    loading || refreshing;
+
   const canCheckout =
     cartCount > 0 &&
-    !loading &&
+    !checking &&
+    !error &&
     !hasUnavailableItems;
+
+  const displayTotal = checking
+    ? "Checking..."
+    : error || hasUnavailableItems
+      ? "Unavailable"
+      : formatStorePrice(subtotal);
 
   return (
     <aside className="h-fit space-y-4 lg:sticky lg:top-28">
-
       <div className="rounded-xl border bg-secondary/50 p-6 sm:p-8">
-
         <h2 className="text-2xl font-bold tracking-tight">
           Order summary
         </h2>
@@ -38,7 +54,6 @@ export default function CartSummary() {
         </p>
 
         <div className="mt-8 space-y-5">
-
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="text-muted-foreground">
               Items
@@ -55,9 +70,7 @@ export default function CartSummary() {
             </span>
 
             <span className="font-medium tabular-nums">
-              {loading
-                ? "Loading..."
-                : formatStorePrice(subtotal)}
+              {displayTotal}
             </span>
           </div>
 
@@ -70,23 +83,18 @@ export default function CartSummary() {
               {formatStorePrice(0)}
             </span>
           </div>
-
         </div>
 
         <div className="my-6 border-t" />
 
         <div className="flex items-center justify-between gap-4">
-
           <span className="text-lg font-semibold">
             Total
           </span>
 
-          <span className="text-2xl font-bold tracking-tight tabular-nums">
-            {loading
-              ? "Loading..."
-              : formatStorePrice(subtotal)}
+          <span className="text-xl font-bold tracking-tight tabular-nums sm:text-2xl">
+            {displayTotal}
           </span>
-
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
@@ -94,22 +102,58 @@ export default function CartSummary() {
           Delivery is available only to verified UC students.
         </p>
 
-        {loading && (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Checking product availability...
-          </p>
-        )}
-
-        {!loading && hasUnavailableItems && (
-          <p
-            role="alert"
-            className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-700"
+        {checking ? (
+          <div
+            role="status"
+            className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"
           >
-            Product availability could not be confirmed.
-            Check your connection or adjust unavailable
-            items before proceeding.
-          </p>
-        )}
+            <RefreshCw className="size-4 animate-spin" />
+
+            Checking product availability...
+          </div>
+        ) : error ? (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-700"
+          >
+            <CircleAlert className="size-4 shrink-0" />
+
+            <p>
+              Unable to confirm current product prices
+              and availability. Check your connection
+              and try again.
+            </p>
+          </div>
+        ) : hasUnavailableItems ? (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-700"
+          >
+            <CircleAlert className="size-4 shrink-0" />
+
+            <p>
+              Some items in your shopping bag are
+              unavailable or exceed current stock.
+              Adjust their quantities or remove them
+              before proceeding.
+            </p>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => void refresh()}
+          className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+        >
+          <RefreshCw
+            className={`size-4 ${
+              checking ? "animate-spin" : ""
+            }`}
+          />
+
+          Refresh availability
+        </button>
 
         {canCheckout ? (
           <Link
@@ -131,47 +175,37 @@ export default function CartSummary() {
         )}
 
         <div className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-
-          <ShieldCheck size={16} />
+          <ShieldCheck size={16} className="shrink-0" />
 
           <span>
             Checkout requires a verified email address.
           </span>
-
         </div>
-
       </div>
 
       <div className="space-y-5 rounded-xl border p-6">
-
         <div className="flex items-start gap-4">
-
           <Store className="mt-0.5 size-5 shrink-0" />
 
           <div>
-
             <p className="text-sm font-semibold">
               Campus pickup
             </p>
 
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Available to all verified customers.
-              Collect your order at the designated
-              campus pickup location.
+              Available to all customers with verified
+              email addresses. Collect your order at
+              the designated campus pickup location.
             </p>
-
           </div>
-
         </div>
 
         <div className="border-t" />
 
         <div className="flex items-start gap-4">
-
           <Truck className="mt-0.5 size-5 shrink-0" />
 
           <div>
-
             <p className="text-sm font-semibold">
               Delivery
             </p>
@@ -180,13 +214,9 @@ export default function CartSummary() {
               Available exclusively to verified
               UC students. Online payment is required.
             </p>
-
           </div>
-
         </div>
-
       </div>
-
     </aside>
   );
 }

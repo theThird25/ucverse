@@ -13,7 +13,7 @@ import type {
 
 const categoryImages: Record<string, string> = {
   apparel: "/images/products/uc-hoodie.png",
-  accessories: "/images/products/uc-sling-bag.png",
+  accessories: "/images/products/demo-placeholder.svg",
   drinkware: "/images/products/uc-tumbler.png",
   essentials: "/images/products/uc-tumbler.png",
 };

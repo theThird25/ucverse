@@ -16,6 +16,9 @@ public record OrderResponse(
     String reference,
 
     String customerId,
+    String customerType,
+    String platform,
+    String pickupPoint,
 
     String customerName,
 
@@ -153,6 +156,9 @@ public record OrderResponse(
             document.getString("reference"),
 
             document.getString("customerId"),
+            document.getString("customerType"),
+            document.getString("platform"),
+            document.getString("pickupPoint"),
 
             document.getString("customerName"),
 

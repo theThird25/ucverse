@@ -1,4 +1,3 @@
-
 import { useMemo } from "react";
 
 import { useQuery } from "@tanstack/react-query";
@@ -8,8 +7,8 @@ import {
 } from "@/services/public-api.service";
 
 import {
-  normalizeProduct,
   filterStoreProducts,
+  normalizeProduct,
 } from "@/lib/product-adapter";
 
 import type {
@@ -20,11 +19,27 @@ import type {
   StoreProductFilters,
 } from "@/types/storefront.types";
 
+/**
+ * Retrieve the active merchandise catalog.
+ */
 export function useStoreProducts(
   filters: StoreProductFilters = {}
 ) {
+  const {
+    search,
+    category,
+    minPrice,
+    maxPrice,
+    availability,
+    sort,
+    featured,
+  } = filters;
+
   const query = useQuery<ApiProduct[], Error>({
-    queryKey: ["products", "storefront"],
+    queryKey: [
+      "products",
+      "storefront",
+    ],
 
     queryFn: ({ signal }) =>
       publicApiRequest<ApiProduct[]>(
@@ -32,20 +47,24 @@ export function useStoreProducts(
         signal
       ),
 
-    staleTime: 60_000,
+    staleTime: 30_000,
 
     gcTime: 5 * 60_000,
 
     retry: 1,
 
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+
+    refetchOnReconnect: true,
   });
 
   const allProducts = useMemo(
     () =>
       (query.data ?? [])
         .map(normalizeProduct)
-        .filter(product => product.isActive),
+        .filter(
+          (product) => product.isActive
+        ),
 
     [query.data]
   );
@@ -54,18 +73,26 @@ export function useStoreProducts(
     () =>
       filterStoreProducts(
         allProducts,
-        filters
+        {
+          search,
+          category,
+          minPrice,
+          maxPrice,
+          availability,
+          sort,
+          featured,
+        }
       ),
 
     [
       allProducts,
-      filters.search,
-      filters.category,
-      filters.minPrice,
-      filters.maxPrice,
-      filters.availability,
-      filters.sort,
-      filters.featured,
+      search,
+      category,
+      minPrice,
+      maxPrice,
+      availability,
+      sort,
+      featured,
     ]
   );
 
@@ -74,18 +101,90 @@ export function useStoreProducts(
 
     allProducts,
 
-    totalProducts: allProducts.length,
+    totalProducts:
+      allProducts.length,
 
-    filteredCount: products.length,
+    filteredCount:
+      products.length,
 
-    loading: query.isLoading,
+    loading:
+      query.isLoading,
 
-    refreshing: query.isFetching,
+    refreshing:
+      query.isFetching,
 
-    error: query.error,
+    error:
+      query.error,
 
     refresh: async () => {
       await query.refetch();
     },
+  };
+}
+
+/**
+ * Retrieve an individual active product
+ * from the shared merchandise catalog.
+ */
+export function useStoreProduct(
+  productId?: string
+) {
+  const {
+    allProducts,
+    loading,
+    refreshing,
+    error,
+    refresh,
+  } = useStoreProducts();
+
+  const product = useMemo(
+    () => {
+      if (!productId) {
+        return null;
+      }
+
+      return (
+        allProducts.find(
+          (item) => item.id === productId
+        ) ?? null
+      );
+    },
+
+    [
+      allProducts,
+      productId,
+    ]
+  );
+
+  const notFound =
+    !productId ||
+    (
+      !loading &&
+      !refreshing &&
+      !error &&
+      product === null
+    );
+
+  return {
+    product,
+
+    loading:
+      Boolean(productId) &&
+      (
+        loading ||
+        (
+          refreshing &&
+          product === null &&
+          !error
+        )
+      ),
+
+    refreshing,
+
+    notFound,
+
+    error,
+
+    refresh,
   };
 }

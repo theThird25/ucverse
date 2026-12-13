@@ -1,26 +1,29 @@
-
 import { useState } from "react";
-
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
-  ShieldCheck,
-  KeyRound,
-  Mail,
   BadgeCheck,
+  CheckCircle2,
+  CircleAlert,
+  KeyRound,
   LoaderCircle,
   LogOut,
+  Mail,
+  ShieldCheck,
 } from "lucide-react";
 
-import { sendPasswordResetEmail } from "firebase/auth";
-
-import { auth } from "@/lib/firebase";
+import { Button } from "@/components/ui/button";
 
 import { useAuth } from "@/hooks/useAuth";
+import { getAuthErrorMessage } from "@/lib/auth-errors";
+import { auth } from "@/lib/firebase";
+import { authService } from "@/services/auth.service";
 
 import AccountPageHeading from "@/components/account/AccountPageHeading";
 
 export default function SecurityPage() {
+  const navigate = useNavigate();
+
   const { user, logout } = useAuth();
 
   const [busy, setBusy] = useState<
@@ -28,29 +31,49 @@ export default function SecurityPage() {
   >(null);
 
   const [message, setMessage] = useState("");
-
   const [error, setError] = useState("");
 
   async function handlePasswordReset() {
-    if (!user?.email || busy) return;
+    if (busy) return;
 
-    setBusy("reset");
     setMessage("");
     setError("");
 
-    try {
-      await sendPasswordResetEmail(
-        auth,
-        user.email
+    const currentUser = auth.currentUser;
+
+    if (
+      !currentUser?.email ||
+      currentUser.uid !== user?.uid
+    ) {
+      setError(
+        "Your authentication session is unavailable. Please sign in again."
       );
+
+      return;
+    }
+
+    setBusy("reset");
+
+    try {
+      await authService.resetPassword(
+        currentUser.email
+      );
+
+      if (
+        auth.currentUser?.uid !== currentUser.uid
+      ) {
+        return;
+      }
 
       setMessage(
         "Password reset instructions have been sent to your registered email address."
       );
-    } catch {
+
+    } catch (error) {
       setError(
-        "Unable to send password reset instructions. Please try again later."
+        getAuthErrorMessage(error)
       );
+
     } finally {
       setBusy(null);
     }
@@ -65,10 +88,16 @@ export default function SecurityPage() {
 
     try {
       await logout();
-    } catch {
+
+      navigate("/login", {
+        replace: true,
+      });
+
+    } catch (error) {
       setError(
-        "Unable to sign out. Please try again."
+        getAuthErrorMessage(error)
       );
+
     } finally {
       setBusy(null);
     }
@@ -82,44 +111,90 @@ export default function SecurityPage() {
         description="Manage your account protection and authentication settings."
       />
 
+      {/* Success message */}
+
       {message && (
         <div
           role="status"
-          className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+          className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800"
         >
-          {message}
+
+          <CheckCircle2 className="size-5 shrink-0" />
+
+          <p>{message}</p>
+
         </div>
       )}
+
+      {/* Error message */}
 
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
         >
-          {error}
+
+          <CircleAlert className="size-5 shrink-0" />
+
+          <p>{error}</p>
+
         </div>
       )}
 
       {/* Security overview */}
-      <section className="rounded-xl border bg-background p-6">
+
+      <section className="rounded-xl border bg-background p-6 sm:p-8">
 
         <div className="flex items-start gap-4">
 
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary">
-            <ShieldCheck className="size-6" />
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary">
+
+            <ShieldCheck
+              className="size-7"
+              strokeWidth={1.5}
+            />
+
           </div>
 
-          <div>
+          <div className="space-y-2">
 
-            <h2 className="text-lg font-bold">
+            <h2 className="text-lg font-semibold">
               Account protection
             </h2>
 
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Your UCverse account uses Firebase
-              Authentication. Keep your password
-              private and your registered email
-              address accessible.
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Your UCverse account uses secure
+              email and password authentication.
+              Keep your password private and
+              your registered email accessible.
+            </p>
+
+          </div>
+
+        </div>
+
+        <div className="mt-6 grid gap-4 border-t pt-6 sm:grid-cols-2">
+
+          <div className="space-y-2">
+
+            <p className="text-xs font-medium text-muted-foreground">
+              Registered email
+            </p>
+
+            <p className="break-all text-sm font-medium">
+              {user?.email || "Unavailable"}
+            </p>
+
+          </div>
+
+          <div className="space-y-2">
+
+            <p className="text-xs font-medium text-muted-foreground">
+              Authentication method
+            </p>
+
+            <p className="text-sm font-medium">
+              Email and password
             </p>
 
           </div>
@@ -128,126 +203,201 @@ export default function SecurityPage() {
 
       </section>
 
-      {/* Password reset */}
-      <section className="rounded-xl border bg-background p-6">
+      {/* Email verification */}
 
-        <div className="flex flex-wrap items-center justify-between gap-6">
+      <section className="rounded-xl border bg-background p-6 sm:p-8">
 
-          <div className="flex items-start gap-4">
+        <div className="flex items-start gap-4">
 
-            <KeyRound className="mt-1 size-6 shrink-0" />
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary">
 
-            <div>
-
-              <h2 className="font-semibold">
-                Reset password
-              </h2>
-
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-                Request a password reset link
-                using your registered email address.
-              </p>
-
-            </div>
+            <Mail
+              className="size-5"
+              strokeWidth={1.5}
+            />
 
           </div>
 
-          <button
-            type="button"
-            disabled={busy !== null || !user?.email}
-            onClick={handlePasswordReset}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-5 text-sm font-medium hover:bg-secondary disabled:opacity-50"
-          >
-            {busy === "reset" && (
-              <LoaderCircle className="size-4 animate-spin" />
+          <div className="flex-1 space-y-2">
+
+            <h2 className="font-semibold">
+              Email verification
+            </h2>
+
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Verify your registered email address
+              to access ordering and student
+              verification features.
+            </p>
+
+            {user?.emailVerified ? (
+              <div className="flex items-center gap-2 pt-2 text-sm font-medium text-green-700">
+
+                <BadgeCheck className="size-5" />
+
+                Email verified
+
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 pt-2 text-sm font-medium text-amber-700">
+
+                <CircleAlert className="size-5" />
+
+                Email not verified
+
+              </div>
             )}
 
-            Send reset link
-          </button>
+          </div>
 
         </div>
 
-      </section>
+        {!user?.emailVerified && (
+          <div className="mt-6 border-t pt-6">
 
-      {/* Email verification */}
-      <section className="rounded-xl border bg-background p-6">
-
-        <div className="flex flex-wrap items-center justify-between gap-6">
-
-          <div className="flex items-start gap-4">
-
-            <Mail className="mt-1 size-6 shrink-0" />
-
-            <div>
-
-              <h2 className="font-semibold">
-                Email verification
-              </h2>
-
-              <p className="mt-2 break-all text-sm text-muted-foreground">
-                {user?.email}
-              </p>
-
-            </div>
-
-          </div>
-
-          {user?.emailVerified ? (
-            <span className="inline-flex items-center gap-2 rounded-full bg-green-50 px-4 py-2 text-xs font-semibold text-green-700">
-
-              <BadgeCheck className="size-4" />
-              Verified
-
-            </span>
-          ) : (
             <Link
               to="/verify-email"
-              className="inline-flex min-h-11 items-center rounded-lg bg-foreground px-5 text-sm font-medium text-background"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground px-5 text-sm font-medium text-background"
             >
-              Verify email
+              Verify email address
             </Link>
-          )}
+
+          </div>
+        )}
+
+      </section>
+
+      {/* Password management */}
+
+      <section className="rounded-xl border bg-background p-6 sm:p-8">
+
+        <div className="flex items-start gap-4">
+
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary">
+
+            <KeyRound
+              className="size-5"
+              strokeWidth={1.5}
+            />
+
+          </div>
+
+          <div className="flex-1 space-y-2">
+
+            <h2 className="font-semibold">
+              Password management
+            </h2>
+
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Request a secure password reset link
+              to change your account password.
+              The instructions will be sent to
+              your registered email address.
+            </p>
+
+          </div>
+
+        </div>
+
+        <div className="mt-6 space-y-4 border-t pt-6">
+
+          <div className="rounded-lg bg-secondary/40 p-4">
+
+            <p className="text-xs text-muted-foreground">
+              Password
+            </p>
+
+            <p className="mt-2 text-lg tracking-widest">
+              ••••••••
+            </p>
+
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={
+              busy !== null ||
+              !user?.email
+            }
+            onClick={handlePasswordReset}
+            className="min-h-11 rounded-lg px-5"
+          >
+
+            {busy === "reset" ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <KeyRound className="size-4" />
+            )}
+
+            {busy === "reset"
+              ? "Sending instructions..."
+              : "Send password reset link"}
+
+          </Button>
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Never share your password or password
+            reset link with anyone.
+          </p>
 
         </div>
 
       </section>
 
-      {/* Current session */}
-      <section className="rounded-xl border bg-background p-6">
+      {/* Session management */}
 
-        <div className="flex flex-wrap items-center justify-between gap-6">
+      <section className="rounded-xl border bg-background p-6 sm:p-8">
 
-          <div className="flex items-start gap-4">
+        <div className="flex items-start gap-4">
 
-            <LogOut className="mt-1 size-6 shrink-0" />
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary">
 
-            <div>
-
-              <h2 className="font-semibold">
-                Current session
-              </h2>
-
-              <p className="mt-2 text-sm text-muted-foreground">
-                Sign out of your account
-                on this device.
-              </p>
-
-            </div>
+            <LogOut
+              className="size-5"
+              strokeWidth={1.5}
+            />
 
           </div>
 
-          <button
+          <div className="flex-1 space-y-2">
+
+            <h2 className="font-semibold">
+              Account session
+            </h2>
+
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Sign out of your UCverse account
+              on this browser. Your account
+              information and order history
+              will remain saved.
+            </p>
+
+          </div>
+
+        </div>
+
+        <div className="mt-6 border-t pt-6">
+
+          <Button
             type="button"
-            onClick={handleLogout}
+            variant="outline"
             disabled={busy !== null}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-200 px-5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+            onClick={handleLogout}
+            className="min-h-11 rounded-lg border-destructive/30 px-5 text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
-            {busy === "logout" && (
+
+            {busy === "logout" ? (
               <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <LogOut className="size-4" />
             )}
 
-            Sign out
-          </button>
+            {busy === "logout"
+              ? "Signing out..."
+              : "Sign out"}
+
+          </Button>
 
         </div>
 

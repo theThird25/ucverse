@@ -540,7 +540,7 @@ export default function OrderDetailsScreen({
 
         <Text className="font-semibold">
           {order.fulfillmentMethod === "PICKUP"
-            ? "Campus pickup"
+            ? order.pickupPoint || "Campus pickup"
             : "Delivery"}
         </Text>
 

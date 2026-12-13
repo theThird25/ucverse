@@ -95,37 +95,49 @@ export default function AuthLayout() {
               </Link>
             </div>
 
-            {/* Brand imagery */}
+            {/* Merchandise preview */}
             <div className="relative grid grid-cols-3 gap-3">
               {[
                 {
-                  image: "/images/products/tee.svg",
-                  name: "UC Essential Tee",
+                  image: "/images/products/uc-tshirt.png",
+                  name: "UC T-shirt",
                 },
                 {
-                  image: "/images/products/hoodie.svg",
-                  name: "Campus Hoodie",
+                  image: "/images/products/uc-hoodie.png",
+                  name: "UC Hoodie",
                 },
                 {
-                  image: "/images/products/tote.svg",
-                  name: "UC Canvas Tote",
+                  image: "/images/products/uc-varsity-jacket.png",
+                  name: "UC Varsity Jacket",
                 },
               ].map((product) => (
                 <div
                   key={product.name}
-                  className="aspect-[4/5] overflow-hidden rounded-t-full bg-neutral-800"
+                  className="
+                    aspect-[4/5]
+                    overflow-hidden
+                    rounded-t-full
+                    bg-neutral-800
+                  "
                 >
                   <img
                     src={product.image}
                     alt={product.name}
-                    className="h-full w-full object-cover"
+                    className="
+                      h-full
+                      w-full
+                      object-contain
+                      p-3
+                    "
+                    loading="eager"
+                    decoding="async"
                   />
                 </div>
               ))}
             </div>
 
             <p className="relative mt-8 text-xs tracking-widest text-white/40">
-              UCV / CAMPUS MERCHANDISE
+              UC / CAMPUS MERCHANDISE
             </p>
 
           </div>

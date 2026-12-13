@@ -5,6 +5,7 @@ export interface AdminCustomer {
   middleName: string | null;
   lastName: string | null;
   name: string | null;
+  studentNumber?: string | null;
   username: string | null;
   contactNumber: string | null;
   dateOfBirth: string | null;

@@ -28,6 +28,32 @@ async function request<T>(
   endpoint: string,
   options: ApiOptions = {}
 ): Promise<T> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const caller = options.signal;
+  if (caller?.aborted) cancel();
+  else caller?.addEventListener("abort", cancel, { once: true });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ApiError("The request timed out. Check your connection and retry.", 0));
+      cancel();
+    }, 9000); // Leave time for the UI to show the error within ten seconds.
+  });
+
+  try {
+    return await Promise.race([
+      sendRequest<T>(endpoint, { ...options, signal: controller.signal }),
+      deadline,
+    ]);
+  } finally {
+    clearTimeout(timer);
+    caller?.removeEventListener("abort", cancel);
+  }
+}
+
+async function sendRequest<T>(endpoint: string, options: ApiOptions): Promise<T> {
   const {
     authenticated = true,
     ...requestOptions
@@ -60,6 +86,9 @@ async function request<T>(
     }
 
     const token = await user.getIdToken();
+    if (requestOptions.signal?.aborted || auth.currentUser?.uid !== user.uid) {
+      throw new ApiError("The request was interrupted. Please retry.", 0);
+    }
 
     headers.set(
       "Authorization",

@@ -39,6 +39,6 @@ export const merchandiseImages: MerchandiseImage[] = [
   {
     id: "sling-bag",
     name: "UCverse Sling Bag",
-    path: "/images/products/uc-sling-bag.png",
+    path: "/images/products/demo-placeholder.svg",
   },
 ];

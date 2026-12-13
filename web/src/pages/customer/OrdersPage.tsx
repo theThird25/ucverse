@@ -304,6 +304,9 @@ export default function OrdersPage() {
                           {formatText(
                             order.fulfillmentMethod
                           )}
+                          <span className="block max-w-xs text-xs text-muted-foreground">
+                            {order.fulfillmentMethod === "PICKUP" ? order.pickupPoint : order.deliveryAddress}
+                          </span>
                         </span>
                       </div>
 

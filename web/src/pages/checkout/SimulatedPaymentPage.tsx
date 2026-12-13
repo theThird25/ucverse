@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { ApiError } from "@/services/api.service";
 import { useAuth } from "@/hooks/useAuth";
 
 import { orderService } from "@/services/order.service";
@@ -60,6 +61,11 @@ export default function SimulatedPaymentPage() {
     orderId: string;
   }>();
 
+  const { user } = useAuth();
+  return <PaymentAttempt key={JSON.stringify([user?.uid, orderId])} orderId={orderId} />;
+}
+
+function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
   const navigate = useNavigate();
 
   const {
@@ -81,8 +87,12 @@ export default function SimulatedPaymentPage() {
 
   const processingRef = useRef(false);
 
-  const pendingRequest =
-    useRef<SimulatePaymentRequest | null>(null);
+  const [pendingRequest, setPendingRequest] = useState<SimulatePaymentRequest | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -98,8 +108,6 @@ export default function SimulatedPaymentPage() {
     setLoading(true);
     setOrder(null);
     setError("");
-
-    pendingRequest.current = null;
 
     orderService
       .getOrder(orderId)
@@ -129,23 +137,7 @@ export default function SimulatedPaymentPage() {
   }, [orderId, userId, authLoading]);
 
   function openConfirmation(result: ServerOrder) {
-    navigate("/order-confirmation", {
-      replace: true,
-      state: {
-        order: result,
-        preview: {
-          reference: result.reference,
-          itemCount: result.items.reduce(
-            (total, item) => total + item.quantity,
-            0
-          ),
-          subtotal: result.subtotal,
-          fulfillmentMethod:
-            result.fulfillmentMethod,
-          paymentMethod: result.paymentMethod,
-        },
-      },
-    });
+    navigate("/order-confirmation?order=" + encodeURIComponent(result.id), { replace: true });
   }
 
   async function simulatePayment(
@@ -154,6 +146,7 @@ export default function SimulatedPaymentPage() {
 
     if (
       !order ||
+      order.customerId !== userId || order.id !== orderId ||
       !orderId ||
       processingRef.current ||
       order.status !== "PENDING" ||
@@ -169,17 +162,17 @@ export default function SimulatedPaymentPage() {
     setProcessing(true);
     setError("");
 
-    const request =
-      pendingRequest.current ?? {
-        requestId: crypto.randomUUID(),
-        provider,
-        outcome,
-      };
-
-    pendingRequest.current = request;
-
+    const selected = pendingRequest?.provider ?? provider;
+    const result = pendingRequest?.outcome ?? outcome;
+    const attemptKey = ["ucverse-payment", userId, orderId, selected, result].join(":");
     try {
-
+      const request = pendingRequest ?? {
+        requestId: localStorage.getItem(attemptKey) || crypto.randomUUID(),
+        provider: selected,
+        outcome: result,
+      };
+      localStorage.setItem(attemptKey, request.requestId);
+      setPendingRequest(request);
       await paymentService.simulatePayment(
         orderId,
         request
@@ -188,9 +181,11 @@ export default function SimulatedPaymentPage() {
       const updatedOrder =
         await orderService.getOrder(orderId);
 
+      localStorage.removeItem(attemptKey);
+      if (!mounted.current) return;
       setOrder(updatedOrder);
 
-      pendingRequest.current = null;
+      setPendingRequest(null);
 
       if (updatedOrder.paymentStatus === "PAID") {
         openConfirmation(updatedOrder);
@@ -202,7 +197,21 @@ export default function SimulatedPaymentPage() {
       );
 
     } catch (err) {
-
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 408) {
+        setPendingRequest(null);
+        localStorage.removeItem(attemptKey);
+        const latest = await orderService.getOrder(orderId).catch(() => null);
+        if (!mounted.current) return;
+        if (latest) {
+          setOrder(latest);
+          if (latest.paymentStatus === "PAID") {
+            openConfirmation(latest);
+            return;
+          }
+        }
+        setError(err.message);
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message +
@@ -373,7 +382,7 @@ export default function SimulatedPaymentPage() {
                       type="button"
                       disabled={
                         processing ||
-                        pendingRequest.current !== null
+                        pendingRequest !== null
                       }
                       onClick={() =>
                         setProvider(method.value)
@@ -424,7 +433,7 @@ export default function SimulatedPaymentPage() {
 
                 {processing
                   ? "Processing..."
-                  : pendingRequest.current
+                  : pendingRequest
                     ? "Retry payment attempt"
                     : "Simulate successful payment"}
 
@@ -434,7 +443,7 @@ export default function SimulatedPaymentPage() {
                 type="button"
                 disabled={
                   processing ||
-                  pendingRequest.current !== null
+                  pendingRequest !== null
                 }
                 onClick={() =>
                   simulatePayment("FAILURE")
@@ -473,7 +482,7 @@ export default function SimulatedPaymentPage() {
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
           UCverse academic payment simulator.
-          Not affiliated with GCash, Maya or PayMongo.
+          Not affiliated with GCash or Maya.
         </p>
 
       </div>

@@ -1,5 +1,5 @@
 
-import { getStockStatus } from "@/data/product";
+import { getStockStatus } from "@/lib/product-stock";
 
 interface ProductStatusProps {
   active: boolean;

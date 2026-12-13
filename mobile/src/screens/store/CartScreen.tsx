@@ -283,9 +283,10 @@ export default function CartScreen({
           onContinueShopping={
             handleContinueShopping
           }
-          onViewOrders={
-            handleGoToAccount
-          }
+          onViewOrders={() => {
+            resetCheckout();
+            navigation.navigate("Account", { ordersAt: Date.now() });
+          }}
         />
 
         {canResumePayment && (

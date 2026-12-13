@@ -82,7 +82,7 @@ export default function OrderConfirmationScreen({
         </Text>
 
         <Text className="text-center text-sm text-muted-foreground">
-          Keep this reference for order tracking.
+          Keep this reference for pickup. Check My Orders for updates. We do not send order emails.
         </Text>
 
       </Card>
@@ -104,6 +104,9 @@ export default function OrderConfirmationScreen({
         <Text>
           Customer: {order.customerName}
         </Text>
+        <Text>{order.customerEmail}</Text>
+        <Text>{order.contactNumber}</Text>
+        <Text>{order.paymentMethod === "CASH_ON_PICKUP" ? "Cash on pickup" : "Simulated online payment"}</Text>
 
         <Text>
           Order status: {order.status.replace(/_/g, " ")}
@@ -189,12 +192,12 @@ export default function OrderConfirmationScreen({
 
         <Text className="text-lg font-bold">
           {order.fulfillmentMethod === "PICKUP"
-            ? "Campus pickup"
+            ? order.pickupPoint || "Campus pickup"
             : "Delivery address"}
         </Text>
 
         <Text className="leading-6 text-muted-foreground">
-          {order.fulfillmentMethod === "PICKUP"
+          {order.status === "CANCELLED" ? "Fulfillment cancelled." : order.fulfillmentMethod === "PICKUP"
             ? "Wait until your order is marked ready for pickup before collecting your merchandise. Present your order reference at the designated UC pickup location."
             : order.deliveryAddress}
         </Text>
@@ -210,7 +213,7 @@ export default function OrderConfirmationScreen({
         </Text>
 
         <Text className="text-muted-foreground">
-          {onlinePending
+          {order.status === "CANCELLED" ? "This order was cancelled." : onlinePending
             ? "Your online payment is still pending. The order is saved but has not been paid."
             : order.paymentMethod === "CASH_ON_PICKUP"
               ? "Pay for your merchandise when collecting your order."
@@ -223,7 +226,7 @@ export default function OrderConfirmationScreen({
         className="mt-6"
         onPress={onViewOrders}
       >
-        <Text>Go to my account</Text>
+        <Text>View my orders</Text>
       </Button>
 
       <Button

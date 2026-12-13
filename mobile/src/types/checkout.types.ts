@@ -8,6 +8,21 @@ export type PaymentMethod =
 
 export interface CreateOrderRequest {
   checkoutId: string;
+  locationCodes?: {
+    regionCode?: string;
+    provinceCode?: string;
+    cityCode?: string;
+    barangayCode?: string;
+  };
+  customerId?: string;
+  platform?: "IOS" | "ANDROID";
+  items?: {
+    productId: string;
+    size: string;
+    quantity: number;
+    expectedStock: number;
+    expectedPriceCentavos: number;
+  }[];
   fulfillmentMethod: FulfillmentMethod;
   paymentMethod: PaymentMethod;
   fullName: string;

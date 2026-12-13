@@ -2,11 +2,13 @@ FROM node:24-bookworm-slim
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+RUN mkdir -p /app/node_modules && chown node:node /app /app/node_modules
+USER node
+COPY --chown=node:node package.json package-lock.json ./
 
 RUN npm ci
 
-COPY . .
+COPY --chown=node:node . .
 
 EXPOSE 5173
 

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useState,
 } from "react";
 
@@ -66,14 +67,20 @@ type AccountView =
   | "NOTIFICATIONS";
 
 interface CustomerAccountProps {
+  ordersAt?: number;
   onBrowse: () => void;
 }
 
 function CustomerAccount({
+  ordersAt,
   onBrowse,
 }: CustomerAccountProps) {
   const [view, setView] =
     useState<AccountView>("ACCOUNT");
+
+  useEffect(() => {
+    if (ordersAt) setView("ORDERS");
+  }, [ordersAt]);
 
   const {
     unreadCount,
@@ -157,6 +164,7 @@ function CustomerAccount({
 }
 
 export default function AccountTabScreen({
+  route,
   navigation,
 }: Props) {
   const {
@@ -204,6 +212,7 @@ export default function AccountTabScreen({
     return (
       <CustomerAccount
         key={user.uid}
+        ordersAt={route.params?.ordersAt}
         onBrowse={handleBrowse}
       />
     );

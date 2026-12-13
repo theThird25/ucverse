@@ -1,6 +1,7 @@
 
 package com.ucverse.merch.repository;
 
+import com.google.cloud.firestore.FieldValue;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -30,8 +31,29 @@ public class OrderRepository {
 
     private final Firestore firestore;
 
-    public OrderRepository(Firestore firestore) {
+    private final String pickupPoint;
+
+    public OrderRepository(Firestore firestore,
+            @org.springframework.beans.factory.annotation.Value("${app.pickup-point-name:UC campus pickup point}") String pickupPoint) {
+        this.pickupPoint = pickupPoint;
         this.firestore = firestore;
+    }
+
+    @FunctionalInterface
+    interface ReferenceLookup {
+        boolean exists(String reference) throws InterruptedException, ExecutionException;
+    }
+
+    static String uniqueReference(long next, String orderId, ReferenceLookup taken)
+            throws InterruptedException, ExecutionException {
+        if (next <= 0) throw new IllegalStateException("Invalid order counter");
+        String suffix = orderId.substring(0, 4).toUpperCase(java.util.Locale.ROOT);
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String candidate = String.format(java.util.Locale.ROOT, "UC-%06d-%s", next, suffix);
+            if (!taken.exists(candidate)) return candidate;
+            suffix = java.util.UUID.randomUUID().toString().substring(0, 4).toUpperCase(java.util.Locale.ROOT);
+        }
+        throw new IllegalStateException("No available order reference");
     }
 
     private DocumentReference orderRef(String id) {
@@ -75,20 +97,41 @@ public class OrderRepository {
     ) {
     }
 
+    public OrderResponse findCheckout(String uid, String checkoutId) {
+        try {
+            DocumentSnapshot snapshot = firestore.collection("orderCheckouts").document(uid)
+                    .collection("requests").document(checkoutId).get().get();
+            if (!snapshot.exists()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Checkout not found.");
+            }
+            return getCustomerOrder(uid, snapshot.getString("orderId"));
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw databaseError(exception);
+        } catch (ExecutionException exception) {
+            throw databaseError(exception);
+        }
+    }
+
     // Create order atomically.
 
     public OrderResponse createOrder(
 
             AuthPrincipal principal,
 
-            CreateOrderRequest request
+            CreateOrderRequest request, String clientPlatform
 
     ) {
 
         String uid = principal.uid();
+        String platform = switch (clientPlatform.toUpperCase(java.util.Locale.ROOT)) {
+            case "ANDROID", "IOS", "WEB" -> clientPlatform.toUpperCase(java.util.Locale.ROOT);
+            default -> "UNKNOWN";
+        };
 
         DocumentReference customer = customerRef(uid);
 
+        DocumentReference sequence = firestore.collection("counters").document("orders");
         DocumentReference cart = cartRef(uid);
 
         DocumentReference order = firestore.collection("orders")
@@ -121,7 +164,7 @@ public class OrderRepository {
 
                         DocumentSnapshot customerData = transaction.get(customer).get();
 
-                        DocumentSnapshot cartData = transaction.get(cart).get();
+                        long next = Math.incrementExact(number(transaction.get(sequence).get().get("value")));
 
                         if (!customerData.exists()) {
 
@@ -134,7 +177,13 @@ public class OrderRepository {
                                 customerData,
                                 request);
 
-                        List<Map<String, Object>> cartItems = readMaps(cartData.get("items"));
+                        boolean serverCart = request.items() == null || "ANDROID".equals(platform)
+                                || "IOS".equals(platform);
+                        List<Map<String, Object>> cartItems = serverCart
+                                ? readMaps(transaction.get(cart).get().get("items"))
+                                : request.items().stream().map(line -> Map.<String, Object>of(
+                                        "productId", line.productId(), "size", line.size(),
+                                        "quantity", (long) line.quantity())).toList();
 
                         if (cartItems.isEmpty()) {
 
@@ -146,6 +195,16 @@ public class OrderRepository {
 
                             throw conflict(
                                     "Cart item limit exceeded.");
+                        }
+
+                        Map<List<String>, CreateOrderRequest.Line> expected = new HashMap<>();
+                        if (request.items() != null) {
+                            for (var line : request.items()) {
+                                if (expected.put(List.of(line.productId(), line.size()), line) != null) {
+                                    throw conflict("Duplicate product and size.");
+                                }
+                            }
+                            if (expected.size() != cartItems.size()) throw conflict("Review your updated bag.");
                         }
 
                         Map<String, DocumentSnapshot> products = new HashMap<>();
@@ -246,6 +305,17 @@ public class OrderRepository {
                                         "Invalid product price.");
                             }
 
+                            if (request.items() != null) {
+                                var line = expected.remove(List.of(productId, size));
+                                if (line == null || line.quantity() != quantity) {
+                                    throw conflict("Your bag changed. Review it before checking out.");
+                                }
+                                if (line.expectedPriceCentavos() != unitPrice || line.expectedStock() != previousStock) {
+                                    throw conflict(text(product.get("name")) + " (" + size + ") changed. Current price PHP "
+                                            + java.math.BigDecimal.valueOf(unitPrice, 2) + ", stock " + previousStock
+                                            + ". Review your bag and try again.");
+                                }
+                            }
                             long lineTotal = Math.multiplyExact(
                                     unitPrice,
                                     quantity);
@@ -313,13 +383,22 @@ public class OrderRepository {
                                 subtotal,
                                 deliveryFee);
 
-                        String reference = "UC-" + order.getId();
+                        // The counter serializes new orders. Older records can predate it.
+                        String reference = uniqueReference(next, order.getId(), candidate ->
+                                !transaction.get(firestore.collection("orders")
+                                        .whereEqualTo("reference", candidate).limit(1)).get().isEmpty());
+                        transaction.set(sequence, Map.of("value", next));
+                        transaction.update(customer, "orderCount", FieldValue.increment(1L));
 
                         Map<String, Object> data = new HashMap<>();
 
                         data.put("reference", reference);
 
                         data.put("customerId", uid);
+                        data.put("platform", platform);
+                        data.put("customerType", "UC_STUDENT".equals(customerData.getString("customerType"))
+                                && "VERIFIED".equals(customerData.getString("verificationStatus"))
+                                ? "UC_STUDENT" : "NON_UC");
 
                         data.put(
                                 "customerName",
@@ -334,6 +413,16 @@ public class OrderRepository {
                                 request.contactNumber().trim());
 
                         data.put("items", orderItems);
+                        if (request.fulfillmentMethod() == FulfillmentMethod.PICKUP) {
+                            data.put("pickupPoint", pickupPoint);
+                        } else if (request.locationCodes() != null) {
+                            var codes = request.locationCodes();
+                            data.put("locationCodes", Map.of(
+                                    "regionCode", text(codes.regionCode()),
+                                    "provinceCode", text(codes.provinceCode()),
+                                    "cityCode", text(codes.cityCode()),
+                                    "barangayCode", text(codes.barangayCode())));
+                        }
 
                         data.put(
                                 "subtotalCentavos",
@@ -393,6 +482,7 @@ public class OrderRepository {
                                     productRef(entry.getKey()),
 
                                     Map.of(
+                                            "hasOrders", true,
                                             "stockBySize", stock,
 
                                             "stock", totalStock(stock),
@@ -417,7 +507,7 @@ public class OrderRepository {
                                     now);
                         }
 
-                        transaction.set(order, data);
+                        transaction.create(order, data);
 
                         transaction.set(
                                 checkout,
@@ -427,7 +517,7 @@ public class OrderRepository {
 
                                         "createdAt", now));
 
-                        transaction.set(
+                        if (serverCart) transaction.set(
                                 cart,
                                 Map.of(
 
@@ -668,17 +758,17 @@ public class OrderRepository {
                                 "Order not found.");
                     }
 
-                    if (!"CANCELLED".equals(nextStatus)) {
+                    if (!"PENDING".equals(currentStatus) || !"CANCELLED".equals(nextStatus)) {
 
                         throw conflict(
-                                "Customers can only cancel orders.");
+                                "Customers can only cancel pending orders.");
                     }
                 }
 
                 // Prevent duplicate updates and stock restoration.
 
                 if (nextStatus.equals(currentStatus)) {
-                    return null;
+                    throw conflict("Order already has this status.");
                 }
 
                 // Validate the latest state inside the transaction.
@@ -779,6 +869,10 @@ public class OrderRepository {
                         "history",
                         history);
 
+                if ("COMPLETED".equals(nextStatus)) {
+                    transaction.update(customerRef(order.getString("customerId")),
+                            "completedTotalCentavos", FieldValue.increment(number(order.get("totalCentavos"))));
+                }
                 transaction.update(
                         reference,
                         updates);

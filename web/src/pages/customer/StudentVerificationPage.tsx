@@ -1,8 +1,18 @@
-import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import {
+  useState,
+} from "react";
+
+import type {
+  FormEvent,
+} from "react";
+
 import { Link } from "react-router-dom";
 
+import { useQuery } from "@tanstack/react-query";
+
 import {
+  BadgeCheck,
+  CircleAlert,
   Clock,
   RefreshCw,
   ShieldCheck,
@@ -12,6 +22,8 @@ import {
 
 import { useAuth } from "@/hooks/useAuth";
 
+import { auth } from "@/lib/firebase";
+
 import {
   verificationService,
 } from "@/services/verification.service";
@@ -20,83 +32,104 @@ import type {
   VerificationRecord,
 } from "@/services/verification.service";
 
-export default function StudentVerificationPage() {
+function VerificationContent() {
   const { user } = useAuth();
 
-  const [record, setRecord] =
-    useState<VerificationRecord | null>(null);
+  const uid = user?.uid;
 
   const [studentNumber, setStudentNumber] =
     useState("");
 
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [refresh, setRefresh] = useState(0);
+  const [submitting, setSubmitting] =
+    useState(false);
 
-  const uid = user?.uid;
+  const [error, setError] =
+    useState("");
 
-  useEffect(() => {
-    setRecord(null);
-    setError("");
-    setSuccess("");
-    setStudentNumber("");
+  const [success, setSuccess] =
+    useState("");
 
-    if (!uid) {
-      setLoading(false);
+  const eligibleAccount =
+    Boolean(uid) &&
+    user?.role === "CUSTOMER" &&
+    user.emailVerified === true;
+
+  const verificationQuery = useQuery<
+    VerificationRecord | null,
+    Error
+  >({
+    queryKey: [
+      "customer",
+      uid,
+      "student-verification",
+    ],
+
+    queryFn: ({ signal }) =>
+      verificationService.getMyVerification(
+        signal
+      ),
+
+    enabled: eligibleAccount,
+
+    staleTime: 0,
+
+    retry: 1,
+
+    refetchOnWindowFocus: true,
+
+    refetchOnReconnect: true,
+  });
+
+  const record = eligibleAccount
+    ? verificationQuery.data ?? null
+    : null;
+
+  const loading =
+    eligibleAccount &&
+    verificationQuery.isPending;
+
+  const statusAvailable =
+    eligibleAccount &&
+    verificationQuery.isSuccess &&
+    !verificationQuery.isFetching;
+
+  const status =
+    record?.status ?? "UNVERIFIED";
+
+  const verified =
+    status === "VERIFIED";
+
+  const pending =
+    status === "PENDING";
+
+  const rejected =
+    status === "REJECTED";
+
+  const canSubmit =
+    statusAvailable &&
+    !verified &&
+    !pending &&
+    !submitting;
+
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!canSubmit || !uid) {
       return;
     }
 
-    const controller = new AbortController();
-
-    setLoading(true);
-
-    verificationService
-      .getMyVerification(controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) {
-          setRecord(result ?? null);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setError(
-            "Unable to retrieve verification status."
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [uid, refresh]);
-
-  const status = record?.status ?? "UNVERIFIED";
-
-  const verified = status === "VERIFIED";
-  const pending = status === "PENDING";
-  const rejected = status === "REJECTED";
-
-  const canSubmit =
-    user?.role === "CUSTOMER" &&
-    user.emailVerified &&
-    !verified &&
-    !pending &&
-    !loading;
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-
-    if (!canSubmit || submitting) return;
-
     const number = studentNumber.trim();
 
-    if (!/^[0-9-]{1,50}$/.test(number)) {
-      setError("Enter a valid student ID number.");
+    if (
+      number.length > 50 ||
+      !/^\d+(?:-\d+)*$/.test(number)
+    ) {
+      setError(
+        "Enter a valid student ID using numbers and hyphens."
+      );
+
       return;
     }
 
@@ -105,21 +138,35 @@ export default function StudentVerificationPage() {
     setSuccess("");
 
     try {
-      const result =
-        await verificationService.submit(number);
+      await verificationService.submit(
+        number
+      );
 
-      setRecord(result);
+      if (auth.currentUser?.uid !== uid) {
+        return;
+      }
+
       setStudentNumber("");
 
       setSuccess(
         "Verification request submitted successfully."
       );
+
+      await verificationQuery.refetch();
+
     } catch (exception) {
+      if (auth.currentUser?.uid !== uid) {
+        return;
+      }
+
       setError(
         exception instanceof Error
           ? exception.message
           : "Unable to submit verification."
       );
+
+      await verificationQuery.refetch();
+
     } finally {
       setSubmitting(false);
     }
@@ -127,6 +174,8 @@ export default function StudentVerificationPage() {
 
   return (
     <div className="space-y-6">
+
+      {/* Heading */}
 
       <section className="rounded-xl bg-neutral-950 p-8 text-white">
 
@@ -142,14 +191,16 @@ export default function StudentVerificationPage() {
 
         <p className="mt-3 text-sm text-neutral-400">
           Verify your UC student ID to unlock
-          merchandise delivery.
+          eligible merchandise delivery.
         </p>
 
       </section>
 
+      {/* Verification status */}
+
       <section className="rounded-xl border bg-background p-6">
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-4">
 
           <h2 className="font-semibold">
             Verification status
@@ -157,25 +208,65 @@ export default function StudentVerificationPage() {
 
           <button
             type="button"
-            disabled={loading || submitting}
-            onClick={() => setRefresh((value) => value + 1)}
-            className="flex items-center gap-2 text-sm"
+            disabled={
+              !eligibleAccount ||
+              verificationQuery.isFetching ||
+              submitting
+            }
+            onClick={() =>
+              void verificationQuery.refetch()
+            }
+            className="flex items-center gap-2 text-sm disabled:opacity-50"
           >
-            <RefreshCw className="size-4" />
+
+            <RefreshCw
+              className={`size-4 ${
+                verificationQuery.isFetching
+                  ? "animate-spin"
+                  : ""
+              }`}
+            />
+
             Refresh
+
           </button>
 
         </div>
 
-        {loading ? (
+        {!eligibleAccount ? (
+
           <p className="mt-4 text-sm text-muted-foreground">
+            Verify your email address to access
+            student verification.
+          </p>
+
+        ) : loading ? (
+
+          <p
+            role="status"
+            className="mt-4 text-sm text-muted-foreground"
+          >
             Checking verification status...
           </p>
-        ) : error && !record ? (
-          <p className="mt-4 text-sm text-red-600">
-            Status unavailable. Please refresh.
-          </p>
+
+        ) : verificationQuery.isError ? (
+
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-3 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+          >
+
+            <CircleAlert className="size-5 shrink-0" />
+
+            <p>
+              Unable to retrieve verification status.
+              Please refresh before submitting a request.
+            </p>
+
+          </div>
+
         ) : (
+
           <div className="mt-4 space-y-3">
 
             <span
@@ -193,6 +284,7 @@ export default function StudentVerificationPage() {
             </span>
 
             <p className="text-sm text-muted-foreground">
+
               {verified
                 ? "Your UC student status is verified."
                 : pending
@@ -200,20 +292,49 @@ export default function StudentVerificationPage() {
                   : rejected
                     ? "Your request was rejected. You may submit again."
                     : "You have not submitted a verification request."}
+
             </p>
 
             {record?.remarks && (
+
               <p className="rounded-lg bg-secondary p-3 text-sm">
                 Remarks: {record.remarks}
               </p>
+
+            )}
+
+            {record?.submittedAt && (
+
+              <p className="text-xs text-muted-foreground">
+                Submitted:{" "}
+                {new Date(
+                  record.submittedAt
+                ).toLocaleString("en-PH")}
+              </p>
+
+            )}
+
+            {record?.reviewedAt && (
+
+              <p className="text-xs text-muted-foreground">
+                Reviewed:{" "}
+                {new Date(
+                  record.reviewedAt
+                ).toLocaleString("en-PH")}
+              </p>
+
             )}
 
           </div>
+
         )}
 
       </section>
 
+      {/* Email verification requirement */}
+
       {!user?.emailVerified && (
+
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
 
           <p className="font-semibold">
@@ -233,7 +354,10 @@ export default function StudentVerificationPage() {
           </Link>
 
         </section>
+
       )}
+
+      {/* Fulfillment information */}
 
       <div className="grid gap-4 md:grid-cols-2">
 
@@ -260,34 +384,86 @@ export default function StudentVerificationPage() {
           </h3>
 
           <p className="mt-2 text-sm text-muted-foreground">
-            {verified
+
+            {verified &&
+            eligibleAccount &&
+            verificationQuery.isSuccess
               ? "You meet the student verification requirement."
               : "Available only to verified UC students."}
+
           </p>
 
         </section>
 
       </div>
 
-      {pending && (
+      {/* Approved application */}
+
+      {verified &&
+        verificationQuery.isSuccess && (
+
+        <section className="flex gap-4 rounded-xl border border-green-200 bg-green-50 p-6 text-green-900">
+
+          <BadgeCheck className="size-7 shrink-0" />
+
+          <div>
+
+            <h3 className="font-semibold">
+              Student verification approved
+            </h3>
+
+            <p className="mt-2 text-sm">
+              You can select eligible delivery
+              options during checkout.
+            </p>
+
+            <Link
+              to="/shop"
+              className="mt-4 inline-block text-sm font-medium underline"
+            >
+              Explore merchandise
+            </Link>
+
+          </div>
+
+        </section>
+
+      )}
+
+      {/* Pending application */}
+
+      {pending &&
+        verificationQuery.isSuccess && (
+
         <section className="flex gap-4 rounded-xl border p-6">
 
           <Clock className="size-6 shrink-0" />
 
           <div>
+
             <h3 className="font-semibold">
               Application under review
             </h3>
 
             <p className="mt-2 text-sm text-muted-foreground">
               Please wait for administrator approval.
+              You can refresh this page to check
+              your application status.
             </p>
+
           </div>
 
         </section>
+
       )}
 
-      {!verified && !pending && (
+      {/* Application form */}
+
+      {eligibleAccount &&
+        verificationQuery.isSuccess &&
+        !verified &&
+        !pending && (
+
         <section className="rounded-xl border p-6">
 
           <h2 className="text-lg font-semibold">
@@ -340,12 +516,18 @@ export default function StudentVerificationPage() {
 
               <input
                 required
+                type="text"
+                autoComplete="off"
                 maxLength={50}
-                disabled={!canSubmit || submitting}
+                disabled={!canSubmit}
                 value={studentNumber}
-                onChange={(event) =>
-                  setStudentNumber(event.target.value)
-                }
+                onChange={(event) => {
+                  setStudentNumber(
+                    event.target.value
+                  );
+
+                  setError("");
+                }}
                 placeholder="Enter your student ID"
                 className="h-12 w-full rounded-lg border bg-background px-4 text-sm"
               />
@@ -356,33 +538,57 @@ export default function StudentVerificationPage() {
               type="submit"
               disabled={
                 !canSubmit ||
-                submitting ||
                 !studentNumber.trim()
               }
               className="h-12 w-full rounded-lg bg-foreground text-sm font-medium text-background disabled:opacity-40"
             >
+
               {submitting
                 ? "Submitting..."
                 : "Submit verification request"}
+
             </button>
 
           </form>
 
         </section>
+
       )}
 
+      {/* Feedback */}
+
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 p-4 text-sm text-red-700"
+        >
           {error}
         </p>
+
       )}
 
       {success && (
-        <p role="status" className="rounded-lg bg-green-50 p-4 text-sm text-green-700">
+
+        <p
+          role="status"
+          className="rounded-lg bg-green-50 p-4 text-sm text-green-700"
+        >
           {success}
         </p>
+
       )}
 
     </div>
+  );
+}
+
+export default function StudentVerificationPage() {
+  const { user } = useAuth();
+
+  return (
+    <VerificationContent
+      key={user?.uid ?? "guest"}
+    />
   );
 }

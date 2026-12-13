@@ -54,6 +54,8 @@ export default function ProfileFormScreen({
   const { user } = useAuth();
 
   const editing = !!profile;
+  const [student, setStudent] = useState(false);
+  const [studentNumber, setStudentNumber] = useState("");
 
   const [form, setForm] =
     useState<CreateProfileRequest>({
@@ -136,9 +138,14 @@ export default function ProfileFormScreen({
           updateData
         );
       } else {
-        await customerService.createProfile(
-          data
-        );
+        if (student && !studentNumber.trim()) {
+          setError("Enter your UC student ID number.");
+          return;
+        }
+        await customerService.createProfile({
+          ...data,
+          studentNumber: student ? studentNumber.trim() : undefined,
+        });
       }
 
       Alert.alert(
@@ -365,6 +372,17 @@ export default function ProfileFormScreen({
       {!editing && (
         <Card className="mt-4 gap-3 p-5">
 
+          <View className="flex-row items-center gap-3">
+            <Checkbox checked={student} onCheckedChange={setStudent} />
+            <Text>I am a UC student</Text>
+          </View>
+          {student && (
+            <>
+              <Label>UC student ID number</Label>
+              <Input value={studentNumber} onChangeText={setStudentNumber} maxLength={50} />
+              <Text className="text-sm">Pickup only until an administrator verifies your request.</Text>
+            </>
+          )}
           <Text className="font-bold">
             Privacy consent
           </Text>

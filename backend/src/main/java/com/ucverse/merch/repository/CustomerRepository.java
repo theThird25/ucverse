@@ -45,7 +45,7 @@ public class CustomerRepository {
 
     public void createIfAbsent(
             String uid,
-            Map<String, Object> data
+            Map<String, Object> data, String studentNumber
     ) {
 
         DocumentReference reference =
@@ -59,6 +59,25 @@ public class CustomerRepository {
                         transaction.get(reference).get();
 
                 if (!existing.exists()) {
+                    if (studentNumber != null) {
+                        DocumentReference verification = firestore.collection("verificationRequests").document();
+                        data.put("verificationStatus", "PENDING");
+                        data.put("verificationRequestId", verification.getId());
+                        Map<String, Object> pending = new java.util.HashMap<>();
+                        pending.put("id", verification.getId());
+                        pending.put("customerId", uid);
+                        pending.put("customerName", data.get("name"));
+                        pending.put("email", data.get("email"));
+                        pending.put("studentNumber", studentNumber);
+                        pending.put("contactNumber", data.get("contactNumber"));
+                        data.put("studentNumber", studentNumber);
+                        pending.put("status", "PENDING");
+                        pending.put("submittedAt", FieldValue.serverTimestamp());
+                        for (String field : List.of("campus", "programme", "remarks")) {
+                            pending.put(field, "");
+                        }
+                        transaction.create(verification, pending);
+                    }
                     transaction.create(reference, data);
                 }
 

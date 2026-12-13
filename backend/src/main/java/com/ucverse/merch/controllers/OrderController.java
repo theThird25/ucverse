@@ -39,13 +39,15 @@ public class OrderController {
 
             @Valid
             @RequestBody
-            CreateOrderRequest request
+            CreateOrderRequest request,
+
+            @RequestHeader(value = "X-Client-Platform", defaultValue = "UNKNOWN") String platform
 
     ) {
 
         return service.createOrder(
             principal,
-            request
+            request, platform
         );
     }
 
@@ -60,6 +62,12 @@ public class OrderController {
         return service.getCustomerOrders(
             principal
         );
+    }
+
+    @GetMapping("/checkout/{checkoutId}")
+    public OrderResponse findCheckout(@AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable String checkoutId) {
+        return service.findCheckout(principal, checkoutId);
     }
 
     @GetMapping("/{orderId}")

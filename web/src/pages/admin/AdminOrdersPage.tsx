@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -94,6 +95,7 @@ export default function AdminOrdersPage() {
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [customerType, setCustomerType] = useState("all");
   const [payment, setPayment] = useState("all");
 
   const [fulfillment, setFulfillment] =
@@ -192,6 +194,7 @@ export default function AdminOrdersPage() {
 
       return (
         matchesSearch &&
+        (customerType === "all" || order.customerType === customerType) &&
         (
           status === "all" ||
           normalizeOrderStatus(order.status) === status
@@ -228,6 +231,7 @@ export default function AdminOrdersPage() {
     setSearch("");
     setStatus("all");
     setPayment("all");
+    setCustomerType("all");
     setFulfillment("all");
     setPage(1);
   }
@@ -344,6 +348,16 @@ export default function AdminOrdersPage() {
           </select>
 
           <select
+            aria-label="Customer type"
+            value={customerType}
+            onChange={event => { setCustomerType(event.target.value); setPage(1); }}
+            className="h-11 rounded-lg border bg-background px-3 text-sm"
+          >
+            <option value="all">All customers</option>
+            <option value="UC_STUDENT">Verified UC student</option>
+            <option value="NON_UC">Non-UC</option>
+          </select>
+          <select
             aria-label="Payment status"
             value={payment}
             onChange={(event) => {
@@ -439,6 +453,7 @@ export default function AdminOrdersPage() {
                     <td className="px-5 py-4">
                       <p className="font-medium">
                         {order.customerName}
+                        <span className="block text-xs text-muted-foreground">{order.customerType ?? "Unknown"} / {order.platform ?? "Unknown"}</span>
                       </p>
 
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -847,6 +862,12 @@ function AdminOrderDetails({
             <p className="mt-1 font-medium">
               {order.customerName}
             </p>
+            <p className="text-xs text-muted-foreground">
+              {order.customerType ?? "Unknown type"} / {order.platform ?? "Unknown platform"}
+            </p>
+            <Link className="text-xs underline" to={"/admin/verification?customer=" + encodeURIComponent(order.customerId)}>
+              View verification requests
+            </Link>
           </div>
 
           <div>
@@ -880,6 +901,9 @@ function AdminOrderDetails({
           </div>
         </div>
 
+        {order.fulfillmentMethod === "PICKUP" && (
+          <p className="border-t pt-4 text-sm">{order.pickupPoint || "Campus pickup"}</p>
+        )}
         {order.fulfillmentMethod === "DELIVERY" && (
           <div className="border-t pt-4">
             <p className="text-xs text-muted-foreground">

@@ -16,6 +16,8 @@ export interface VerificationRecord {
   remarks: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
+  reviewedBy?: string | null;
+  contactNumber?: string | null;
 }
 
 export const verificationService = {
@@ -66,7 +68,8 @@ export const verificationService = {
   review(
     id: string,
     status: "VERIFIED" | "REJECTED",
-    remarks: string
+    remarks: string,
+    revoke = false
   ) {
     return apiRequest<VerificationRecord>(
       `/admin/verifications/${encodeURIComponent(id)}/review`,
@@ -75,6 +78,7 @@ export const verificationService = {
         body: JSON.stringify({
           status,
           remarks,
+          revoke,
         }),
       }
     );

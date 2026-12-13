@@ -56,6 +56,7 @@ export interface CreateProfileRequest {
   genderDescription: string;
   location: CustomerLocation;
   privacyConsent: boolean;
+  studentNumber?: string;
 }
 
 export interface CustomerProfile {

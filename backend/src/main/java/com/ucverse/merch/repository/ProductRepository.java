@@ -35,7 +35,7 @@ public class ProductRepository {
 
             DocumentReference reference = products().document();
 
-            reference.create(data).get();
+            saveWithCategory(reference, data, true);
 
             return reference.getId();
 
@@ -106,10 +106,7 @@ public class ProductRepository {
 
         try {
 
-            products()
-                    .document(id)
-                    .update(data)
-                    .get();
+            saveWithCategory(products().document(id), data, false);
 
         } catch (InterruptedException e) {
 
@@ -120,6 +117,27 @@ public class ProductRepository {
 
             throw databaseError(e);
         }
+    }
+
+    // Read the category in the same transaction as assignment to race safely with deletion.
+    private void saveWithCategory(DocumentReference product, Map<String, Object> data, boolean create)
+            throws InterruptedException, ExecutionException {
+        firestore.runTransaction(transaction -> {
+            String category = (String) data.get("category");
+            if (category == null && Boolean.TRUE.equals(data.get("isActive"))) {
+                category = transaction.get(product).get().getString("category");
+                if (category == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Missing category.");
+            }
+            if (category != null) {
+                var snapshot = transaction.get(firestore.collection("categories").document(category)).get();
+                if (!Boolean.TRUE.equals(snapshot.getBoolean("isActive"))) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid or inactive category.");
+                }
+            }
+            if (create) transaction.create(product, data);
+            else transaction.update(product, data);
+            return null;
+        }).get();
     }
 
     public void deletePermanently(String id) {

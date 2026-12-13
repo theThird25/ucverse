@@ -194,7 +194,7 @@ const accounts = [
     email: "customer@ucverse.example",
     firstName: "Regular",
     lastName: "Customer",
-    status: "UNVERIFIED",
+    status: "NOT_REQUESTED",
     studentNumber: "",
     admin: false,
   },

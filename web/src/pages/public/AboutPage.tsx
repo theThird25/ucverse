@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
   GraduationCap,
+  ShieldCheck,
   ShoppingBag,
   UsersRound,
-  ShieldCheck,
 } from "lucide-react";
 
 const values = [
@@ -91,13 +91,13 @@ export default function AboutPage() {
           <div className="grid grid-cols-2 gap-4">
 
             <img
-              src="/images/products/hoodie.svg"
+              src="/images/products/uc-hoodie.png"
               alt="UCverse campus hoodie"
               className="aspect-[3/4] w-full rounded-t-full bg-secondary object-cover"
             />
 
             <img
-              src="/images/products/tee.svg"
+              src="/images/products/uc-tshirt.png"
               alt="UCverse essential tee"
               className="mt-12 aspect-[3/4] w-full rounded-t-full bg-secondary object-cover"
             />

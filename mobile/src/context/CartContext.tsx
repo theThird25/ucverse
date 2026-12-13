@@ -17,6 +17,8 @@ import type {
     ApiProduct,
 } from "@/types/product.types";
 
+import { remainingCart } from "@shared/utils/cart";
+
 const STORAGE_KEY = "ucverse-mobile-cart-v1";
 
 interface CartContextType {
@@ -47,6 +49,7 @@ interface CartContextType {
     size: string
   ) => number;
 
+  removePurchased: (lines: CartItem[]) => void;
   clearCart: () => void;
 }
 
@@ -403,6 +406,7 @@ export function CartProvider({
         updateQuantity,
         removeFromCart,
         getCartQuantity,
+        removePurchased: (lines) => commit(remainingCart(itemsRef.current, lines)),
         clearCart,
       }}
     >

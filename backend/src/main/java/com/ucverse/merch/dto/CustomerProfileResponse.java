@@ -21,6 +21,7 @@ public record CustomerProfileResponse(
         String genderDescription,
         Map<String, Object> location,
         String customerType,
+        String studentNumber,
         String verificationStatus,
         Boolean emailVerified,
         long orderCount,
@@ -46,7 +47,7 @@ public record CustomerProfileResponse(
                 "verificationStatus"
         );
 
-        if (status == null) {
+        if (status == null || "UNVERIFIED".equals(status)) {
             status = "NOT_REQUESTED";
         }
 
@@ -71,6 +72,7 @@ public record CustomerProfileResponse(
                 document.getString("genderDescription"),
                 location,
                 customerType,
+                document.getString("studentNumber"),
                 status,
                 emailVerified,
                 orderCount == null ? 0 : orderCount,

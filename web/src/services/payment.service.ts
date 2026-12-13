@@ -75,23 +75,4 @@ export const paymentService = {
       }
     );
   },
-
-  async refundPayment(
-
-    orderId: string,
-
-    data: PaymentActionRequest
-
-  ): Promise<PaymentTransaction> {
-
-    return apiRequest<PaymentTransaction>(
-
-      `/admin/orders/${encodeURIComponent(orderId)}/payments/refund`,
-
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-      }
-    );
-  },
 };

@@ -11,12 +11,17 @@ import type {
 } from "@/types/order.types";
 
 export const orderService = {
+  findCheckout(checkoutId: string) {
+    return apiRequest<ServerOrder>("/orders/checkout/" + encodeURIComponent(checkoutId));
+  },
+
   createOrder(data: CreateOrderRequest) {
     return apiRequest<ServerOrder>(
       "/orders",
       {
         method: "POST",
-        body: JSON.stringify(data),
+        headers: { "X-Client-Platform": data.platform ?? "ANDROID" },
+        body: JSON.stringify({ ...data, platform: undefined }),
       }
     );
   },

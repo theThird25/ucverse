@@ -88,30 +88,4 @@ public class AdminPaymentController {
         );
     }
 
-    @PostMapping(
-        "/orders/{orderId}/payments/refund"
-    )
-    public PaymentResponse refundPayment(
-
-            @AuthenticationPrincipal
-            AuthPrincipal principal,
-
-            @PathVariable
-            String orderId,
-
-            @Valid
-            @RequestBody
-            PaymentActionRequest request
-
-    ) {
-
-        return service.refundPayment(
-
-            principal,
-
-            orderId,
-
-            request
-        );
-    }
 }

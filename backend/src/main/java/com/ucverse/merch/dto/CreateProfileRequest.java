@@ -39,7 +39,9 @@ public record CreateProfileRequest(
         LocationRequest location,
 
         @AssertTrue(message = "Privacy consent is required.")
-        boolean privacyConsent
+        boolean privacyConsent,
+
+        @Size(max = 50) String studentNumber
 
 ) {
 

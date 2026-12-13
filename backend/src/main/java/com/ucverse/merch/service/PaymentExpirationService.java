@@ -31,13 +31,20 @@ public class PaymentExpirationService {
             Firestore firestore,
             OrderRepository orderRepository,
 
-            @Value("${app.paymongo.payment-expiration-minutes:30}") long expirationMinutes,
+            @Value("${app.payment.expiration-minutes:30}") long expirationMinutes,
 
             @Value("${app.payment.simulation-enabled:false}") boolean simulationEnabled) {
         this.firestore = firestore;
         this.orderRepository = orderRepository;
         this.expirationMinutes = expirationMinutes;
         this.simulationEnabled = simulationEnabled;
+    }
+
+    public static boolean expired(Timestamp created, Timestamp now, long minutes) {
+        if (created == null) return true;
+        long elapsed = now.getSeconds() - created.getSeconds();
+        long seconds = Math.multiplyExact(minutes, 60L);
+        return elapsed > seconds || (elapsed == seconds && now.getNanos() >= created.getNanos());
     }
 
     @Scheduled(fixedDelay = 60000)
@@ -51,7 +58,6 @@ public class PaymentExpirationService {
 
             Timestamp now = Timestamp.now();
 
-            long expirationSeconds = expirationMinutes * 60L;
 
             List<DocumentSnapshot> orders = firestore.collection("orders")
                     .whereEqualTo("status", "PENDING")
@@ -87,10 +93,7 @@ public class PaymentExpirationService {
                     continue;
                 }
 
-                long elapsedSeconds = now.getSeconds()
-                        - createdAt.getSeconds();
-
-                if (elapsedSeconds < expirationSeconds) {
+                if (!expired(createdAt, now, expirationMinutes)) {
                     continue;
                 }
 

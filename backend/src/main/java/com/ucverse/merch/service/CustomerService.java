@@ -21,10 +21,14 @@ public class CustomerService {
 
     private final CustomerRepository repository;
 
+    private final String studentIdPattern;
+
     public CustomerService(
-            CustomerRepository repository
+            CustomerRepository repository,
+            @org.springframework.beans.factory.annotation.Value("${app.student-id-pattern:^[0-9]+(-[0-9]+)*$}") String studentIdPattern
     ) {
         this.repository = repository;
+        this.studentIdPattern = studentIdPattern;
     }
 
     public CustomerProfileResponse createProfile(
@@ -69,10 +73,11 @@ public class CustomerService {
                 FieldValue.serverTimestamp()
         );
 
-        repository.createIfAbsent(
-                principal.uid(),
-                data
-        );
+        String studentNumber = request.studentNumber() == null ? null : request.studentNumber().trim();
+        if (studentNumber != null && (studentNumber.isBlank() || !studentNumber.matches(studentIdPattern))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STUDENT_ID", "Invalid student number format.");
+        }
+        repository.createIfAbsent(principal.uid(), data, studentNumber);
 
         return getProfile(principal);
     }

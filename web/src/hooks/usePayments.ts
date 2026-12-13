@@ -49,9 +49,6 @@ interface UsePaymentsReturn {
     input: PaymentActionInput
   ) => Promise<PaymentTransaction>;
 
-  refundPayment: (
-    input: PaymentActionInput
-  ) => Promise<PaymentTransaction>;
 
   refresh: () => Promise<void>;
 }
@@ -217,34 +214,6 @@ export function usePayments(
     onSuccess: refreshRelatedData,
   });
 
-  const refundMutation = useMutation<
-    PaymentTransaction,
-    Error,
-    PaymentActionInput
-  >({
-
-    mutationFn: ({ orderId, data }) => {
-
-      if (!isAdmin) {
-
-        throw new Error(
-          "Administrator access required."
-        );
-      }
-
-      return paymentService.refundPayment(
-
-        orderId,
-
-        data
-      );
-    },
-
-    retry: false,
-
-    onSuccess: refreshRelatedData,
-  });
-
   return {
 
     payments:
@@ -255,14 +224,12 @@ export function usePayments(
 
     processing:
       simulateMutation.isPending ||
-      cashMutation.isPending ||
-      refundMutation.isPending,
+      cashMutation.isPending,
 
     error:
       query.error ??
       simulateMutation.error ??
-      cashMutation.error ??
-      refundMutation.error,
+      cashMutation.error,
 
     simulatePayment:
       simulateMutation.mutateAsync,
@@ -270,8 +237,6 @@ export function usePayments(
     confirmCash:
       cashMutation.mutateAsync,
 
-    refundPayment:
-      refundMutation.mutateAsync,
 
     refresh: async () => {
 

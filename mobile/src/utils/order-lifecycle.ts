@@ -41,9 +41,7 @@ export function canCancelOrder(
   order: ServerOrder
 ): boolean {
   return (
-    ["PENDING", "CONFIRMED"].includes(
-      normalizeOrderStatus(order.status)
-    ) &&
+    order.status === "PENDING" &&
     ["UNPAID", "FAILED"].includes(
       order.paymentStatus
     )

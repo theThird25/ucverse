@@ -15,7 +15,9 @@ public record VerificationReviewRequest(
         max = 1000,
         message = "Remarks must not exceed 1000 characters."
     )
-    String remarks
+    String remarks,
+
+    Boolean revoke
 
 ) {
 

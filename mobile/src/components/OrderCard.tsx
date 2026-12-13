@@ -116,17 +116,17 @@ export default function OrderCard({
       </View>
 
       <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <View className="flex-row items-center gap-2">
+        <View className="flex-1 flex-row items-center gap-2">
           {order.fulfillmentMethod === "PICKUP" ? (
             <ShoppingBag size={18} color="#64748B" />
           ) : (
             <Truck size={18} color="#64748B" />
           )}
 
-          <Text className="text-sm text-muted-foreground">
+          <Text className="flex-1 text-sm text-muted-foreground">
             {order.fulfillmentMethod === "PICKUP"
-              ? "Campus pickup"
-              : "Delivery"}
+              ? order.pickupPoint || "Campus pickup"
+              : order.deliveryAddress || "Delivery"}
           </Text>
         </View>
 

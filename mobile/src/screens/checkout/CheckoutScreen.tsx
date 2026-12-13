@@ -5,6 +5,7 @@ import {
 } from "react";
 
 import {
+    Platform,
     ActivityIndicator,
     Alert,
     ScrollView,
@@ -12,9 +13,14 @@ import {
 } from "react-native";
 
 import {
+    digestStringAsync,
+    CryptoDigestAlgorithm,
     randomUUID,
 } from "expo-crypto";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { orderService } from "@/services/order.service";
+import { auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -87,7 +93,7 @@ export default function CheckoutScreen({
 
   const {
     items,
-    clearCart,
+    removePurchased,
   } = useCart();
 
   const {
@@ -172,6 +178,24 @@ export default function CheckoutScreen({
       }
 
       try {
+        const key = "ucverse-checkout:" + await digestStringAsync(
+          CryptoDigestAlgorithm.SHA256, uid + ":" + cartKey
+        );
+        const savedId = await AsyncStorage.getItem(key);
+        if (savedId) {
+          try {
+            const recovered = await orderService.findCheckout(savedId);
+            if (!active || recovered.customerId !== uid || auth.currentUser?.uid !== uid) return;
+            await AsyncStorage.removeItem(key);
+            if (!active) return;
+            removePurchased(recovered.items);
+            onOrderCreated(recovered);
+            return;
+          } catch (err) {
+            if ((err as { status?: number }).status !== 404) throw err;
+          }
+        }
+        if (!active) return;
         const profile =
           await customerService.getProfile();
 
@@ -325,7 +349,7 @@ export default function CheckoutScreen({
   }
 
   async function handlePlaceOrder() {
-    if (submittingRef.current) {
+    if (!uid || !serverCart || submittingRef.current) {
       return;
     }
 
@@ -343,6 +367,15 @@ export default function CheckoutScreen({
 
       request = {
         checkoutId: randomUUID(),
+        platform: Platform.OS === "ios" ? "IOS" : "ANDROID",
+        customerId: uid,
+        items: serverCart.items.map(line => ({
+          productId: line.productId,
+          size: line.size,
+          quantity: line.quantity,
+          expectedPriceCentavos: line.unitPriceCentavos,
+          expectedStock: line.availableStock,
+        })),
 
         fulfillmentMethod,
 
@@ -353,7 +386,7 @@ export default function CheckoutScreen({
 
         fullName: fullName.trim(),
 
-        contactNumber: contactNumber.trim(),
+        contactNumber: contactNumber.replace(/[()\s-]/g, ""),
 
         deliveryAddress:
           fulfillmentMethod === "DELIVERY"
@@ -363,6 +396,12 @@ export default function CheckoutScreen({
               )
             : undefined,
 
+        locationCodes: fulfillmentMethod === "DELIVERY" ? {
+          regionCode: address.regionCode,
+          provinceCode: address.provinceCode,
+          cityCode: address.cityCode,
+          barangayCode: address.barangayCode,
+        } : undefined,
         notes: notes.trim(),
       };
     }
@@ -371,6 +410,13 @@ export default function CheckoutScreen({
     setSubmitting(true);
 
     try {
+      const fingerprint = await digestStringAsync(
+        CryptoDigestAlgorithm.SHA256,
+        uid + ":" + cartKey
+      );
+      const storageKey = "ucverse-checkout:" + fingerprint;
+      const savedId = await AsyncStorage.getItem(storageKey);
+      if (savedId) request.checkoutId = savedId;
       if (!pendingRequest.current) {
         const latestCart =
           await checkoutService.prepareCart(
@@ -378,13 +424,16 @@ export default function CheckoutScreen({
           );
 
         if (
-          latestCart.subtotalCentavos !==
-          serverCart?.subtotalCentavos
+          latestCart.items.some(line => !serverCart.items.some(previous =>
+            previous.productId === line.productId && previous.size === line.size &&
+            previous.unitPriceCentavos === line.unitPriceCentavos &&
+            previous.availableStock === line.availableStock
+          ))
         ) {
           setServerCart(latestCart);
 
           setError(
-            "Product prices changed. Review the updated total before placing your order."
+            "Price or stock changed. Review your bag before placing your order."
           );
 
           return;
@@ -392,17 +441,24 @@ export default function CheckoutScreen({
 
         setServerCart(latestCart);
 
-        pendingRequest.current = request;
+        await AsyncStorage.setItem(storageKey, request.checkoutId);
       }
+      if (auth.currentUser?.uid !== request.customerId) {
+        throw new Error("Account changed. Review your order.");
+      }
+      pendingRequest.current = request;
 
       const order =
         await checkoutService.placeOrder(
           request
         );
 
+      if (order.customerId !== uid || auth.currentUser?.uid !== uid) {
+        throw new Error("Account changed. Check My Orders.");
+      }
+      await AsyncStorage.removeItem(storageKey);
       pendingRequest.current = null;
-
-      clearCart();
+      removePurchased(order.items);
 
       onOrderCreated(order);
 
