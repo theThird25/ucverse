@@ -23,6 +23,7 @@ export function useStudentVerification() {
     useState<{
       uid: string;
       canDeliver: boolean;
+      pickupPoint: string;
     } | null>(null);
 
   const [loading, setLoading] =
@@ -35,6 +36,7 @@ export function useStudentVerification() {
     useState(0);
 
   const refresh = useCallback(() => {
+    setLoading(true);
     setResult(null);
     setRevision((value) => value + 1);
   }, []);
@@ -64,6 +66,7 @@ export function useStudentVerification() {
         if (!controller.signal.aborted) {
           setResult({
             uid: customerId,
+            pickupPoint: response.pickupPoint,
             canDeliver:
               response.canDeliver === true,
           });
@@ -97,6 +100,7 @@ export function useStudentVerification() {
     result?.canDeliver === true;
 
   return {
+    pickupPoint: result && result.uid === uid ? result.pickupPoint : undefined,
     canDeliver,
     loading,
     error,

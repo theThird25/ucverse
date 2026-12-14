@@ -150,6 +150,9 @@
       },
       "CategoryRequest" : {
         "properties" : {
+          "create" : {
+            "type" : "boolean"
+          },
           "description" : {
             "type" : "string"
           },
@@ -408,6 +411,9 @@
           "completedOrders" : {
             "type" : "integer"
           },
+          "deliveryOrders" : {
+            "type" : "integer"
+          },
           "generatedAt" : {
             "type" : "string"
           },
@@ -423,6 +429,9 @@
           "lowStockProducts" : {
             "type" : "integer"
           },
+          "nonUcCustomers" : {
+            "type" : "integer"
+          },
           "outOfStockProducts" : {
             "type" : "integer"
           },
@@ -430,6 +439,9 @@
             "type" : "integer"
           },
           "pendingVerifications" : {
+            "type" : "integer"
+          },
+          "pickupOrders" : {
             "type" : "integer"
           },
           "processingOrders" : {
@@ -730,6 +742,9 @@
       },
       "OrderHistoryResponse" : {
         "properties" : {
+          "actor" : {
+            "type" : "string"
+          },
           "date" : {
             "type" : "string"
           },
@@ -1284,6 +1299,17 @@
         "required" : [ "firstName", "lastName", "contactNumber", "location" ],
         "type" : "object"
       },
+      "StudentVerificationController.Eligibility" : {
+        "properties" : {
+          "canDeliver" : {
+            "type" : "boolean"
+          },
+          "pickupPoint" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "VerificationRequest" : {
         "properties" : {
           "campus" : {
@@ -1301,6 +1327,15 @@
       },
       "VerificationResponse" : {
         "properties" : {
+          "approvalRemarks" : {
+            "type" : "string"
+          },
+          "approvedAt" : {
+            "type" : "string"
+          },
+          "approvedBy" : {
+            "type" : "string"
+          },
           "campus" : {
             "type" : "string"
           },
@@ -3836,10 +3871,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "boolean"
-                  }
+                  "$ref" : "#/components/schemas/StudentVerificationController.Eligibility"
                 }
               }
             },

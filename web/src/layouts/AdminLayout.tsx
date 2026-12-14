@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import {
   Link,
@@ -55,52 +55,6 @@ export default function AdminLayout() {
   const [error, setError] =
     useState("");
 
-  const logoutRef = useRef(logout);
-  useEffect(() => { logoutRef.current = logout; }, [logout]);
-
-  useEffect(() => {
-    if (!user?.uid) return;
-    const key = "ucverse-admin-activity:" + user.uid;
-    const timeout = 30 * 60 * 1000;
-    let last = Date.now();
-    try {
-      const previous = Number(localStorage.getItem(key));
-      if (previous > 0 && previous <= last) last = previous;
-      else localStorage.setItem(key, String(last));
-    } catch { /* Use the in-memory timestamp. */ }
-    let signingOut = false;
-    function check(activity = false) {
-      if (signingOut) return;
-      const now = Date.now();
-      try {
-        const saved = Number(localStorage.getItem(key));
-        if (saved > last && saved <= now) last = saved;
-      } catch { /* Fall back to this tab's timer. */ }
-      if (now - last >= timeout) {
-        signingOut = true;
-        void logoutRef.current().catch(() => {
-          signingOut = false;
-          setError("Session expired. Please sign out.");
-        });
-      } else if (activity) {
-        last = now;
-        try { localStorage.setItem(key, String(now)); } catch { /* Storage unavailable. */ }
-      }
-    }
-    check();
-    const active = () => check(true);
-    const checkTime = () => check();
-    const events = ["pointerdown", "keydown", "scroll", "touchstart"];
-    events.forEach(event => window.addEventListener(event, active, true));
-    document.addEventListener("visibilitychange", checkTime);
-    const timer = window.setInterval(checkTime, 1000);
-    return () => {
-      window.clearInterval(timer);
-      events.forEach(event => window.removeEventListener(event, active, true));
-      document.removeEventListener("visibilitychange", checkTime);
-    };
-  }, [user?.uid]);
-
   const currentModule =
     location.pathname.split("/")[2] ||
     "dashboard";
@@ -118,7 +72,7 @@ export default function AdminLayout() {
     try {
       await logout();
 
-      navigate("/", {
+      navigate("/login", {
         replace: true,
       });
     } catch {

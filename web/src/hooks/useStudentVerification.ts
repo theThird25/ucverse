@@ -13,6 +13,7 @@ export function useStudentVerification() {
     retry: 1,
   });
   return {
+    pickupPoint: enabled ? query.data?.pickupPoint : undefined,
     canDeliver: enabled && !query.isError && query.data?.canDeliver === true,
     loading: enabled && query.isFetching,
     error: enabled && query.isError,

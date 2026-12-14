@@ -2,7 +2,6 @@
 package com.ucverse.merch.repository;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -111,12 +110,11 @@ public class InventoryRepository {
                     );
                 }
 
-                List<String> sizes =
-                        readSizes(product);
+                Map<String, Long> stockBySize = ProductStock.read(product);
 
                 String size = request.size().trim();
 
-                if (!sizes.contains(size)) {
+                if (!stockBySize.containsKey(size)) {
 
                     throw new ResponseStatusException(
                             HttpStatus.BAD_REQUEST,
@@ -124,8 +122,6 @@ public class InventoryRepository {
                     );
                 }
 
-                Map<String, Long> stockBySize =
-                        readStock(product, sizes);
 
                 long previousStock =
                         stockBySize.getOrDefault(size, 0L);
@@ -138,7 +134,7 @@ public class InventoryRepository {
                 long newStock = switch (operation) {
 
                     case STOCK_IN, RETURN ->
-                            previousStock + quantity;
+                            Math.addExact(previousStock, quantity);
 
                     case STOCK_OUT, SALE ->
                             previousStock - quantity;
@@ -169,7 +165,7 @@ public class InventoryRepository {
                         .values()
                         .stream()
                         .mapToLong(Long::longValue)
-                        .sum();
+                        .reduce(0L, Math::addExact);
 
                 Map<String, Object> productUpdates =
                         new HashMap<>();
@@ -310,77 +306,6 @@ public class InventoryRepository {
 
             throw databaseError(e);
         }
-    }
-
-    private List<String> readSizes(
-            DocumentSnapshot product
-    ) {
-
-        Object value = product.get("sizes");
-
-        if (!(value instanceof List<?> list)) {
-
-            return List.of();
-        }
-
-        return list.stream()
-                .filter(String.class::isInstance)
-                .map(String.class::cast)
-                .toList();
-    }
-
-    private Map<String, Long> readStock(
-            DocumentSnapshot product,
-            List<String> sizes
-    ) {
-
-        Map<String, Long> result =
-                new LinkedHashMap<>();
-
-        Object raw = product.get("stockBySize");
-
-        Map<?, ?> stored =
-                raw instanceof Map<?, ?> map
-                        ? map
-                        : Map.of();
-
-        for (String size : sizes) {
-
-            Object value = stored.get(size);
-
-            long stock =
-                    value instanceof Number number
-                            ? number.longValue()
-                            : 0L;
-
-            if (stock < 0) {
-
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Invalid existing stock."
-                );
-            }
-
-            result.put(size, stock);
-        }
-
-        long calculatedTotal = result.values()
-                .stream()
-                .mapToLong(Long::longValue)
-                .sum();
-
-        Long storedTotal = product.getLong("stock");
-
-        if (storedTotal != null
-                && storedTotal != calculatedTotal) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Existing inventory requires reconciliation."
-            );
-        }
-
-        return result;
     }
 
     private ResponseStatusException databaseError(

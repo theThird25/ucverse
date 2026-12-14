@@ -8,6 +8,7 @@ export interface AdminCategory {
 }
 
 export interface CategoryRequest {
+  create: boolean;
   name: string;
   description: string;
 }

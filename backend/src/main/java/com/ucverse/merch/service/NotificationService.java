@@ -47,15 +47,13 @@ public class NotificationService {
 
         try {
 
-            synchronizeNotifications(
-                    principal.uid());
-
-            QuerySnapshot snapshot = notifications(principal.uid())
-                    .orderBy(
-                            "createdAt",
-                            Query.Direction.DESCENDING)
-                    .get()
-                    .get();
+            var collection = notifications(principal.uid()).orderBy("createdAt", Query.Direction.DESCENDING);
+            QuerySnapshot snapshot = collection.get().get();
+            var known = new java.util.HashSet<String>();
+            for (var document : snapshot.getDocuments()) known.add(document.getId());
+            int before = known.size();
+            synchronizeNotifications(principal.uid(), known);
+            if (known.size() != before) snapshot = collection.get().get();
 
             List<NotificationResponse> result = new ArrayList<>();
 
@@ -198,7 +196,7 @@ public class NotificationService {
     }
 
     private void synchronizeNotifications(
-            String uid) throws InterruptedException,
+            String uid, java.util.Set<String> known) throws InterruptedException,
             ExecutionException {
 
         QuerySnapshot orders = firestore
@@ -213,8 +211,7 @@ public class NotificationService {
 
             String reference = text(order.get("reference"));
 
-            createNotification(
-                    uid,
+            createNotification(known, uid,
                     orderId + "-placed",
                     orderId,
                     reference,
@@ -239,8 +236,7 @@ public class NotificationService {
                         if (!status.isBlank() &&
                                 !"PENDING".equals(status)) {
 
-                            createNotification(
-                                    uid,
+                            createNotification(known, uid,
                                     orderId + "-status-" + index,
                                     orderId,
                                     reference,
@@ -266,8 +262,7 @@ public class NotificationService {
 
                 boolean paid = "PAID".equals(paymentStatus);
 
-                createNotification(
-                        uid,
+                createNotification(known, uid,
                         orderId + "-payment-"
                                 + paymentStatus + "-" + paymentId,
                         orderId,
@@ -293,7 +288,7 @@ public class NotificationService {
     }
 
     private void createNotification(
-            String uid,
+            java.util.Set<String> known, String uid,
             String eventId,
             String orderId,
             String reference,
@@ -308,6 +303,8 @@ public class NotificationService {
                         StandardCharsets.UTF_8))
                 .toString();
 
+        // Keep the transaction for newly discovered events racing with other clients.
+        if (!known.add(notificationId)) return;
         DocumentReference document = notifications(uid)
                 .document(notificationId);
 

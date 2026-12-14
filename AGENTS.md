@@ -22,7 +22,7 @@ Continue working through related tasks until all feasible required functionality
 
 Project root:
 
-`C:\Users\alibo\ucverse`
+`$HOME\ucverse`
 
 Expected modules:
 
@@ -148,7 +148,7 @@ Do not unnecessarily modify Spring Boot, Maven dependencies, Maven Wrapper or Do
 
 The verified Maven runtime directory is:
 
-`C:\Users\alibo\.jdks\jdk-26.0.2.1`
+`C:\Program Files\Java\jdk-26.0.2.1`
 
 Verify that the directory exists before using it.
 
@@ -243,17 +243,25 @@ Do not allow direct client access to Firestore application data.
 
 ## 7. Latest verified project baseline
 
-The latest implementation progress report recorded:
+Phase K implementation complete on 2026-12-14. Phase L manual acceptance is next. Use README startup commands on either Windows computer. Resolve the checkout relative to the current home or repository root and verify Oracle 26 before building. The catalog-smoke profile excludes scheduling for diagnostic reads only.
+
+Phase K clean verify passed 39 tests including expiration scan isolation and the 67-operation contract comparison. Web build, lint (25 warnings), mobile TypeScript and three order tests passed. Catalog and PSGC reads, anonymous rejection, Vite and Metro bundle probes passed. See docs/IMPLEMENTATION_PROGRESS.md for the outstanding manual checks. Historical evidence follows.
+
+On 2026-12-14 at 12:46 PM the user ran .\mvnw.cmd clean verify for Phase I. Oracle JDK 26.0.2.1, Maven 3.10.2 and Spring Boot 4.2.0 compiled 107 main and 6 test sources targeting release 25. BUILD SUCCESS in 17.583 seconds produced an executable JAR. All 34 tests passed with zero failures, errors or skips (CheckoutRulesTest 4, MerchApplicationTests 19, AdminRulesTest 4, IntegrationRulesTest 5, OrderReferenceTest 2). This resolves the earlier JDK verification gap.
+
+Phase J clean verify passed 35 tests under the same toolchain after adding a history test. Mobile TypeScript, three isolated order tests, Metro Android and iOS bundling and the web build passed. Proceed to Phase K integration. Device acceptance remains scheduled for Phase L.
+
+Current checks and retained project settings include
 
 - Oracle JDK 26.0.2.1 verified.
 - Maven 3.10.2 verified.
 - Java 25 compiler target preserved.
 - Temurin 25 Docker configuration preserved.
 - Maven clean verify passed.
-- 18 backend automated tests passed with zero failures.
+- 35 backend automated tests passed with zero failures.
 - Web production build passed.
 - Mobile TypeScript compilation passed.
-- Web lint passed with 31 warnings.
+- Web lint passed with 25 warnings.
 - Docker Compose configuration validation passed.
 - OpenAPI documentation generated covering 67 API operations.
 - Checkout authorization and numeric validation strengthened.
@@ -1093,7 +1101,7 @@ Ensure all three applications can be started using documented commands.
 
 From:
 
-`C:\Users\alibo\ucverse\backend`
+`$HOME\ucverse\backend`
 
 Verify Maven:
 
@@ -1115,7 +1123,7 @@ If necessary, use a process-local JAVA_HOME pointing to the verified JDK 26 dire
 
 From:
 
-`C:\Users\alibo\ucverse\web`
+`$HOME\ucverse\web`
 
 Production build:
 
@@ -1133,7 +1141,7 @@ Development startup:
 
 From:
 
-`C:\Users\alibo\ucverse\mobile`
+`$HOME\ucverse\mobile`
 
 TypeScript verification:
 

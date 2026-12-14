@@ -20,14 +20,17 @@ import com.ucverse.merch.security.AuthPrincipal;
 public class OrderService {
 
     private final OrderRepository repository;
+    private final PsgcService psgc;
     private final VerificationService verificationService;
     private final boolean simulationEnabled;
 
     public OrderService(
             OrderRepository repository,
+            PsgcService psgc,
             VerificationService verificationService,
             @Value("${app.payment.simulation-enabled:false}") boolean simulationEnabled) {
         this.repository = repository;
+        this.psgc = psgc;
         this.verificationService = verificationService;
         this.simulationEnabled = simulationEnabled;
     }
@@ -100,6 +103,7 @@ public class OrderService {
                         HttpStatus.BAD_REQUEST,
                         "Delivery address is required.");
             }
+            psgc.validateDelivery(request.deliveryAddress(), request.locationCodes());
         }
     }
 

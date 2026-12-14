@@ -1,6 +1,6 @@
 package com.ucverse.merch.controllers;
 
-import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,8 +24,11 @@ public class StudentVerificationController {
 
     private final VerificationService service;
 
+    private final String pickupPoint;
+
     public StudentVerificationController(
-            VerificationService service) {
+            VerificationService service, @Value("${app.pickup-point-name}") String pickupPoint) {
+        this.pickupPoint = pickupPoint;
         this.service = service;
     }
 
@@ -42,11 +45,11 @@ public class StudentVerificationController {
         return service.getMyVerification(principal);
     }
 
+    public record Eligibility(boolean canDeliver, String pickupPoint) {}
+
     @GetMapping("/eligibility")
-    public Map<String, Boolean> getEligibility(
+    public Eligibility getEligibility(
             @AuthenticationPrincipal AuthPrincipal principal) {
-        return Map.of(
-                "canDeliver",
-                service.canDeliver(principal));
+        return new Eligibility(service.canDeliver(principal), pickupPoint);
     }
 }

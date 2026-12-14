@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
     useCallback,
     useEffect,
@@ -8,7 +9,6 @@ import {
 import {
     ActivityIndicator,
     Alert,
-    AppState,
     Image,
     RefreshControl,
     ScrollView,
@@ -150,20 +150,9 @@ export default function OrderDetailsScreen({
 
   }, [orderId, uid, revision]);
 
-  useEffect(() => {
-    const subscription =
-      AppState.addEventListener(
-        "change",
-        (state) => {
-          if (state === "active") {
-            refresh();
-          }
-        }
-      );
-
-    return () => subscription.remove();
-
-  }, [refresh]);
+  useForegroundRefresh(() => {
+    if (!paymentOpen && !cancellingRef.current) refresh();
+  });
 
   async function cancelOrder() {
     if (
@@ -180,10 +169,7 @@ export default function OrderDetailsScreen({
     setError("");
 
     try {
-      await orderService.cancelOrder(order.id);
-
-      const updated =
-        await orderService.getOrder(order.id);
+      const updated = await orderService.cancelOrder(order.id);
 
       setOrder(updated);
 
@@ -238,7 +224,8 @@ export default function OrderDetailsScreen({
       <SimulatedPaymentScreen
         key={order.id}
         order={order}
-        onBack={() => {
+        onBack={(latest) => {
+          setOrder(latest);
           setPaymentOpen(false);
           refresh();
         }}
@@ -626,7 +613,7 @@ export default function OrderDetailsScreen({
                 </Text>
 
                 <Text className="text-xs text-muted-foreground">
-                  {formatOrderDate(entry.date)}
+                  {formatOrderDate(entry.date)}{entry.actor ? " - " + entry.actor : ""}
                 </Text>
 
                 {entry.note ? (

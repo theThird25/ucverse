@@ -102,16 +102,7 @@ export default function ProductForm({
       Number(price) * 100
     );
 
-    const parsedSizes = product
-      ? product.sizes
-      : [
-          ...new Set(
-            sizes
-              .split(",")
-              .map(size => size.trim())
-              .filter(Boolean)
-          ),
-        ];
+    const parsedSizes = sizes.split(",").map(size => size.trim()).filter(Boolean);
 
     if (!name.trim() || !description.trim()) {
       setError(
@@ -149,11 +140,12 @@ export default function ProductForm({
     }
 
     if (
+      new Set(parsedSizes).size !== parsedSizes.length ||
       parsedSizes.length === 0 ||
       parsedSizes.length > 20 ||
       parsedSizes.some(size => size.length > 30)
     ) {
-      setError("Provide between 1 and 20 valid sizes.");
+      setError("Provide between 1 and 20 distinct valid sizes.");
       return;
     }
 
@@ -366,7 +358,6 @@ export default function ProductForm({
             onChange={event =>
               setSizes(event.target.value)
             }
-            disabled={Boolean(product)}
             className={`${inputClass} disabled:opacity-60`}
             placeholder="S, M, L, XL"
             required
@@ -374,7 +365,7 @@ export default function ProductForm({
 
           <p className="mt-2 text-xs text-muted-foreground">
             {product
-              ? "Existing product sizes cannot be modified."
+              ? "Separate sizes with commas. Only remove empty sizes without pending or confirmed orders."
               : "Separate each size with a comma."}
           </p>
         </div>
@@ -391,6 +382,9 @@ export default function ProductForm({
           </p>
 
           <p className="mt-1 text-xs text-muted-foreground">
+            {product && <span className="mb-2 block">
+              {product.sizes.map(size => size + ": " + (product.stockBySize[size] ?? 0)).join(" ? ")}
+            </span>}
             Manage stock quantities in Inventory Management.
           </p>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
     ActivityIndicator,
@@ -54,6 +54,7 @@ export default function ProfileFormScreen({
   const { user } = useAuth();
 
   const editing = !!profile;
+  const lock = useRef(false);
   const [student, setStudent] = useState(false);
   const [studentNumber, setStudentNumber] = useState("");
 
@@ -94,7 +95,7 @@ export default function ProfileFormScreen({
   }
 
   async function handleSave() {
-    if (!user?.emailVerified || submitting) {
+    if (!user?.emailVerified || lock.current) {
       return;
     }
 
@@ -121,6 +122,7 @@ export default function ProfileFormScreen({
       return;
     }
 
+    lock.current = true;
     setSubmitting(true);
 
     try {
@@ -138,8 +140,8 @@ export default function ProfileFormScreen({
           updateData
         );
       } else {
-        if (student && !studentNumber.trim()) {
-          setError("Enter your UC student ID number.");
+        if (student && !/^[0-9]+(-[0-9]+)*$/.test(studentNumber.trim())) {
+          setError("Enter your student ID using digits separated by optional hyphens.");
           return;
         }
         await customerService.createProfile({
@@ -164,6 +166,7 @@ export default function ProfileFormScreen({
           : "Unable to save your profile."
       );
     } finally {
+      lock.current = false;
       setSubmitting(false);
     }
   }

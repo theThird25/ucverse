@@ -285,7 +285,8 @@ export default function OrderConfirmationPage() {
 
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
               Wait until your order is ready for
-              pickup. Present your order reference when collecting your merchandise.
+              pickup. Show your order number when collecting your merchandise.
+              {order.customerType === "NON_UC" && " Bring a valid ID."}
               {isCash && order.paymentStatus !== "PAID" && " Please prepare your cash payment."}
             </p>
 

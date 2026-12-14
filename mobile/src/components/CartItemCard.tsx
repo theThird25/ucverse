@@ -64,7 +64,7 @@ export default function CartItemCard({
   );
 
   const stock =
-    product?.stockBySize?.[item.size] || 0;
+    Math.min(99, product?.stockBySize?.[item.size] || 0);
 
   const invalid =
     unavailable ||

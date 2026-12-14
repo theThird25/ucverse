@@ -1,3 +1,5 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
+import ForgotPasswordScreen from "@/screens/auth/ForgotPasswordScreen";
 import {
   useCallback,
   useEffect,
@@ -24,9 +26,7 @@ import {
   UserRound,
 } from "lucide-react-native";
 
-import {
-  useFocusEffect,
-} from "@react-navigation/native";
+
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,7 @@ interface Props {
 
 type AccountView =
   | "ACCOUNT"
+  | "RESET_PASSWORD"
   | "CREATE_PROFILE"
   | "EDIT_PROFILE"
   | "VERIFICATION";
@@ -90,11 +91,9 @@ export default function AccountScreen({
     setRevision((value) => value + 1);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh])
-  );
+  useForegroundRefresh(() => {
+    if (view === "ACCOUNT" && !signingOut) refresh();
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,6 +167,10 @@ export default function AccountScreen({
     } finally {
       setSigningOut(false);
     }
+  }
+
+  if (view === "RESET_PASSWORD") {
+    return <ForgotPasswordScreen accountEmail={user?.email ?? undefined} onBack={returnToAccount} />;
   }
 
   if (view === "CREATE_PROFILE") {
@@ -554,6 +557,10 @@ export default function AccountScreen({
         />
 
         <Text>Browse merchandise</Text>
+      </Button>
+
+      <Button variant="outline" className="mt-3" onPress={() => setView("RESET_PASSWORD")}>
+        <Text>Reset password</Text>
       </Button>
 
       <Button

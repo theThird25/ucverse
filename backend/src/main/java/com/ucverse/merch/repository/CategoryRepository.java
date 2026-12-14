@@ -73,7 +73,7 @@ public class CategoryRepository {
 
     public void save(
             String id,
-            Map<String, Object> data) {
+            Map<String, Object> data, boolean create) {
 
         Object rawName = data.get("name");
 
@@ -98,6 +98,11 @@ public class CategoryRepository {
                 // Serialize name checks even when the categories collection starts empty.
                 var revision = firestore.collection("counters").document("categoryNames");
                 transaction.get(revision).get();
+                if (transaction.get(reference).get().exists() == create) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, create
+                            ? "Category identifier already exists. Refresh and choose another name."
+                            : "This category no longer exists. Refresh the list.");
+                }
                 QuerySnapshot existingCategories = transaction.get(categories()).get();
 
                 for (QueryDocumentSnapshot existing : existingCategories.getDocuments()) {

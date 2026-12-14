@@ -31,7 +31,10 @@ public record VerificationResponse(
 
     String reviewedAt,
 
-    String reviewedBy
+    String reviewedBy,
+    String approvedAt,
+    String approvedBy,
+    String approvalRemarks
 
 ) {
 
@@ -39,6 +42,14 @@ public record VerificationResponse(
             DocumentSnapshot document
     ) {
 
+        return from(document, false);
+    }
+
+    public static VerificationResponse forAdmin(DocumentSnapshot document) {
+        return from(document, true);
+    }
+
+    private static VerificationResponse from(DocumentSnapshot document, boolean admin) {
         if (document == null || !document.exists()) {
             return null;
         }
@@ -82,7 +93,10 @@ public record VerificationResponse(
                     document.getTimestamp("reviewedAt")
                 ),
 
-                document.getString("reviewedBy")
+                document.getString("reviewedBy"),
+                admin ? formatTimestamp(document.getTimestamp("approvedAt")) : null,
+                admin ? document.getString("approvedBy") : null,
+                admin ? document.getString("approvalRemarks") : null
         );
     }
 

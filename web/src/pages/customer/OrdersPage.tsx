@@ -29,8 +29,8 @@ const filters = [
   "Pending",
   "Confirmed",
   "Preparing",
-  "Ready for pickup",
-  "Shipped",
+  "Ready for Pick-up",
+  "Out for Delivery",
   "Completed",
   "Cancelled",
 ] as const;

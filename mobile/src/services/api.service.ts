@@ -75,8 +75,9 @@ async function sendRequest<T>(endpoint: string, options: ApiOptions): Promise<T>
     );
   }
 
+  const user = authenticated ? auth.currentUser : null;
+  let token: string | undefined;
   if (authenticated) {
-    const user = auth.currentUser;
 
     if (!user) {
       throw new ApiError(
@@ -85,8 +86,8 @@ async function sendRequest<T>(endpoint: string, options: ApiOptions): Promise<T>
       );
     }
 
-    const token = await user.getIdToken();
-    if (requestOptions.signal?.aborted || auth.currentUser?.uid !== user.uid) {
+    token = await user.getIdToken();
+    if (requestOptions.signal?.aborted || auth.currentUser !== user) {
       throw new ApiError("The request was interrupted. Please retry.", 0);
     }
 
@@ -123,7 +124,14 @@ async function sendRequest<T>(endpoint: string, options: ApiOptions): Promise<T>
     );
   }
 
+  function checkSession() {
+    if (user && auth.currentUser !== user) throw new ApiError("Your session changed.", 401);
+  }
+  checkSession();
   if (!response.ok) {
+    if (response.status === 401 && user && await user.getIdToken() === token && auth.currentUser === user) {
+      await auth.signOut();
+    }
     let message =
       `API request failed (${response.status}).`;
 
@@ -156,6 +164,7 @@ async function sendRequest<T>(endpoint: string, options: ApiOptions): Promise<T>
   }
 
   const text = await response.text();
+  checkSession();
 
   if (!text.trim()) {
     return undefined as T;

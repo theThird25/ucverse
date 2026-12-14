@@ -1,8 +1,10 @@
+import { withRequestTimeout } from "./request-timeout";
 import { auth } from "@/lib/firebase";
 
-const API_URL =
+const API_URL = (
   import.meta.env.VITE_API_URL ||
-  "http://localhost:8080/api/v1";
+  "http://localhost:8080/api/v1"
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   readonly status: number;
@@ -25,6 +27,12 @@ export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
+  return withRequestTimeout(options.signal, signal =>
+    sendRequest<T>(endpoint, { ...options, signal })
+  );
+}
+
+async function sendRequest<T>(endpoint: string, options: RequestInit): Promise<T> {
   const user = auth.currentUser;
 
   if (!user) {
@@ -36,7 +44,8 @@ export async function apiRequest<T>(
 
   const token = await user.getIdToken();
 
-  if (auth.currentUser?.uid !== user.uid) {
+  options.signal?.throwIfAborted();
+  if (auth.currentUser !== user) {
     throw new ApiError(
       401,
       "Your authentication session changed."
@@ -68,7 +77,16 @@ export async function apiRequest<T>(
     }
   );
 
+  if (auth.currentUser !== user) {
+    throw new ApiError(401, "Your authentication session changed.");
+  }
   if (!response.ok) {
+    if (response.status === 401 && (await user.getIdToken()) === token && auth.currentUser === user) {
+      await auth.signOut();
+    } else if (response.status === 403 && endpoint.startsWith("/admin/")) {
+      // Refresh the route guard's claims without replaying a mutation.
+      await user.getIdToken(true);
+    }
     let message =
       `API request failed (${response.status}).`;
 
@@ -99,5 +117,7 @@ export async function apiRequest<T>(
     return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  const data = await response.json() as T;
+  if (auth.currentUser !== user) throw new ApiError(401, "Your authentication session changed.");
+  return data;
 }

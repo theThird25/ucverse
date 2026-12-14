@@ -33,6 +33,7 @@ export interface ServerOrderItem {
 }
 
 export interface ServerOrderHistory {
+  actor?: string;
   status: ServerOrderStatus;
   date: string;
   note: string;
@@ -42,6 +43,7 @@ export interface ServerOrder {
   id: string;
   reference: string;
   customerId: string;
+  customerType?: string | null;
   pickupPoint?: string | null;
   customerName: string;
   customerEmail: string;

@@ -1,5 +1,4 @@
 import {
-    useCallback,
     useState,
 } from "react";
 
@@ -16,9 +15,7 @@ import {
     RefreshCw,
 } from "lucide-react-native";
 
-import {
-    useFocusEffect,
-} from "@react-navigation/native";
+
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,7 +25,7 @@ import NotificationCard from "@/components/NotificationCard";
 
 import OrderDetailsScreen from "@/screens/account/OrderDetailsScreen";
 
-import {
+import type {
     useNotifications,
 } from "@/hooks/useNotifications";
 
@@ -37,13 +34,14 @@ import type {
 } from "@/types/notification.types";
 
 interface Props {
+  feed: ReturnType<typeof useNotifications>;
   onBack: () => void;
 }
 
 type Filter = "ALL" | "UNREAD";
 
 export default function NotificationsScreen({
-  onBack,
+  onBack, feed,
 }: Props) {
   const [filter, setFilter] =
     useState<Filter>("ALL");
@@ -60,13 +58,7 @@ export default function NotificationsScreen({
     refresh,
     markAsRead,
     markAllAsRead,
-  } = useNotifications();
-
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-    }, [refresh])
-  );
+  } = feed;
 
   const filteredNotifications =
     filter === "UNREAD"

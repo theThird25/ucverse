@@ -84,6 +84,7 @@ export function AuthProvider({
             return;
           }
 
+          setUser(previous => previous?.uid === firebaseUser.uid ? previous : null);
           try {
             const currentUser =
               await authService.getCurrentUser(
@@ -91,8 +92,7 @@ export function AuthProvider({
               );
 
             if (
-              currentRevision !==
-              revision.current
+              currentRevision !== revision.current || auth.currentUser !== firebaseUser
             ) {
               return;
             }
@@ -164,7 +164,7 @@ export function AuthProvider({
 
   async function logout() {
     await authService.logout();
-
+    if (auth.currentUser) return;
     setUser(null);
 
     setError("");
@@ -174,6 +174,9 @@ export function AuthProvider({
     const updatedUser =
       await authService.refreshUser();
 
+    if (updatedUser.uid !== auth.currentUser?.uid) {
+      throw new Error("Your session changed. Please retry.");
+    }
     if (updatedUser.role === "ADMIN") {
       await logout();
 

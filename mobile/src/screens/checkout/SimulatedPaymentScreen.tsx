@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     useEffect,
@@ -58,7 +59,7 @@ import type {
 interface Props {
   order: ServerOrder;
   onPaymentComplete: (order: ServerOrder) => void;
-  onBack: () => void;
+  onBack: (latest: ServerOrder) => void;
 }
 
 const PROVIDERS: {
@@ -128,6 +129,10 @@ export default function SimulatedPaymentScreen({
     !!uid &&
     uid === currentOrder.customerId;
 
+  useForegroundRefresh(() => {
+    if (!submittingRef.current) setRevision(value => value + 1);
+  });
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -143,6 +148,11 @@ export default function SimulatedPaymentScreen({
           );
 
         if (!controller.signal.aborted) {
+          if (latest.id !== order.id || latest.customerId !== uid) throw new Error("Order not found.");
+          if (latest.status !== "PENDING" || latest.paymentStatus === "PAID") {
+            pendingRequest.current = null;
+            setMessage("");
+          }
           setCurrentOrder(latest);
         }
 
@@ -212,8 +222,7 @@ export default function SimulatedPaymentScreen({
     }
 
     if (
-      !canPay &&
-      !pendingRequest.current
+      !canPay
     ) {
       return;
     }
@@ -247,7 +256,7 @@ export default function SimulatedPaymentScreen({
           currentOrder.id
         );
 
-      await AsyncStorage.removeItem(attemptKey);
+      await AsyncStorage.removeItem(attemptKey).catch(() => undefined);
       setCurrentOrder(latest);
 
       pendingRequest.current = null;
@@ -301,7 +310,7 @@ export default function SimulatedPaymentScreen({
           pendingRequest.current = null;
 
           setError(
-            "This order has been cancelled or expired."
+            "This order has been cancelled or expired. Check My Orders for details."
           );
 
           return;
@@ -344,7 +353,7 @@ export default function SimulatedPaymentScreen({
           that owns this order.
         </Text>
 
-        <Button onPress={onBack}>
+        <Button onPress={() => onBack(currentOrder)}>
           <Text>Return</Text>
         </Button>
 
@@ -382,7 +391,7 @@ export default function SimulatedPaymentScreen({
         variant="ghost"
         className="mb-4 self-start"
         disabled={submitting}
-        onPress={onBack}
+        onPress={() => onBack(currentOrder)}
       >
         <ArrowLeft
           size={18}
@@ -495,13 +504,13 @@ export default function SimulatedPaymentScreen({
 
           <Button
             variant="outline"
-            onPress={onBack}
+            onPress={() => onBack(currentOrder)}
           >
             <Text>Return to order</Text>
           </Button>
 
         </Card>
-      ) : canPay || pendingRequest.current ? (
+      ) : canPay ? (
         <>
 
           <Card className="mt-4 gap-4 p-5">

@@ -26,6 +26,7 @@ interface CartContextType {
   cartCount: number;
   loading: boolean;
   storageError: string;
+  retryStorage: () => void;
 
   addToCart: (
     product: ApiProduct,
@@ -122,6 +123,7 @@ export function CartProvider({
   const itemsRef = useRef<CartItem[]>([]);
 
   const readyRef = useRef(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
 
   const writeQueue = useRef<Promise<void>>(
     Promise.resolve()
@@ -144,6 +146,8 @@ export function CartProvider({
           : [];
 
         if (active) {
+          readyRef.current = true;
+          setStorageError("");
           itemsRef.current = restored;
           setItems(restored);
         }
@@ -155,7 +159,6 @@ export function CartProvider({
         }
       } finally {
         if (active) {
-          readyRef.current = true;
           setLoading(false);
         }
       }
@@ -167,7 +170,16 @@ export function CartProvider({
       active = false;
       readyRef.current = false;
     };
-  }, []);
+  }, [restoreAttempt]);
+
+  function retryStorage() {
+    if (readyRef.current) {
+      commit(itemsRef.current);
+    } else {
+      setLoading(true);
+      setRestoreAttempt(value => value + 1);
+    }
+  }
 
   function commit(next: CartItem[]) {
     itemsRef.current = next;
@@ -242,6 +254,10 @@ export function CartProvider({
       };
     }
 
+    if (quantity > 99) {
+      return { success: false, message: "Choose at most 99 units of each size." };
+    }
+
     const available =
       product.stockBySize?.[size] || 0;
 
@@ -295,6 +311,10 @@ export function CartProvider({
         item.productId === product.id &&
         item.size === size
     );
+
+    if (!existing && itemsRef.current.length >= 50) {
+      return { success: false, message: "Your bag can hold up to 50 different items." };
+    }
 
     const next = existing
       ? itemsRef.current.map((item) =>
@@ -402,6 +422,7 @@ export function CartProvider({
         cartCount,
         loading,
         storageError,
+        retryStorage,
         addToCart,
         updateQuantity,
         removeFromCart,

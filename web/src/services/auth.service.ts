@@ -55,7 +55,7 @@ export const authService = {
 
     try {
       localStorage.setItem("ucverse-admin-activity:" + result.user.uid, String(Date.now()));
-    } catch { /* The admin layout can use its in-memory timer. */ }
+    } catch { /* The session can use its in-memory timer. */ }
     return result.user;
   },
 

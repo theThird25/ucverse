@@ -15,6 +15,7 @@ import type {
 interface FulfillmentSelectorProps {
   value: FulfillmentMethod;
   canDeliver: boolean;
+  pickupPoint?: string;
   address: DeliveryAddress;
   onChange: (method: FulfillmentMethod) => void;
   onAddressChange: (address: DeliveryAddress) => void;
@@ -23,6 +24,7 @@ interface FulfillmentSelectorProps {
 export default function FulfillmentSelector({
   value,
   canDeliver,
+  pickupPoint,
   address,
   onChange,
   onAddressChange,
@@ -72,8 +74,8 @@ export default function FulfillmentSelector({
             </p>
 
             <p className="mt-2 text-xs text-muted-foreground">
-              Collect your merchandise at the designated
-              UC campus pickup location.
+              Collect at {pickupPoint || "the designated campus pickup location"}.
+              {!canDeliver && " Bring a valid ID and your order number."}
             </p>
 
             <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-green-700">
@@ -122,7 +124,7 @@ export default function FulfillmentSelector({
             ) : (
               <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium">
                 <LockKeyhole className="size-3.5" />
-                Verified UC students only
+                Delivery unlocks after UC student verification.
               </span>
             )}
           </div>

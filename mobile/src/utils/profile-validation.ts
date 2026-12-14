@@ -5,6 +5,10 @@ import type {
 export function validateProfile(
   profile: CreateProfileRequest
 ): string {
+  if ([profile.firstName, profile.middleName, profile.lastName, profile.genderDescription]
+      .some(value => value && value.trim().length > 100)) {
+    return "Names and gender descriptions must be at most 100 characters.";
+  }
   if (!profile.firstName.trim()) {
     return "First name is required.";
   }
@@ -62,6 +66,7 @@ export function validateProfile(
     return "Complete your region, city and barangay.";
   }
 
+  if (location.streetAddress.trim().length > 250) return "Street address exceeds 250 characters.";
   if (!location.streetAddress.trim()) {
     return "Street address is required.";
   }

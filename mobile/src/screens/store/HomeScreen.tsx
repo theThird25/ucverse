@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
     Pressable,
     RefreshControl,
@@ -82,6 +83,8 @@ export default function HomeScreen({
     refresh();
     categoriesState.refresh();
   }
+
+  useForegroundRefresh(refreshAll);
 
   function categoryIcon(name: string) {
     const value = name.toLowerCase();

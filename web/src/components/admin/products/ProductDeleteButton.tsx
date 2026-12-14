@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
@@ -5,6 +6,7 @@ import {
     Trash2,
 } from "lucide-react";
 
+import { ApiError } from "@/services/api.service";
 import { toast } from "sonner";
 
 import {
@@ -23,6 +25,7 @@ export default function ProductDeleteButton({
   productName,
   onChanged,
 }: ProductDeleteButtonProps) {
+  const queryClient = useQueryClient();
 
   const [loading, setLoading] =
     useState(false);
@@ -49,6 +52,7 @@ export default function ProductDeleteButton({
         "Product deleted successfully."
       );
 
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
       onChanged();
 
     } catch (err) {
@@ -58,7 +62,7 @@ export default function ProductDeleteButton({
           ? err.message
           : "Unable to delete product.";
 
-      if (message.includes("409")) {
+      if (err instanceof ApiError && err.status === 409) {
 
         const deactivate = window.confirm(
           "This product appears in existing orders " +
@@ -79,6 +83,7 @@ export default function ProductDeleteButton({
               "Order history has been preserved."
             );
 
+            void queryClient.invalidateQueries({ queryKey: ["products"] });
             onChanged();
 
           } catch (deactivationError) {

@@ -86,7 +86,7 @@ export default function AdminDashboard() {
 
       icon: Clock,
 
-      href: "/admin/orders",
+      href: "/admin/orders?status=PENDING",
     },
 
     {
@@ -100,7 +100,7 @@ export default function AdminDashboard() {
 
       icon: CheckCircle2,
 
-      href: "/admin/orders",
+      href: "/admin/orders?status=COMPLETED",
     },
 
     {
@@ -129,12 +129,30 @@ export default function AdminDashboard() {
 
       icon: Wallet,
 
-      href: "/admin/reports",
+      href: "/admin/orders?status=COMPLETED",
     },
 
   ];
 
   const secondaryStatistics = [
+    {
+      label: "Non-UC customers",
+      value: dashboard?.nonUcCustomers ?? 0,
+      icon: Users,
+      href: "/admin/customers",
+    },
+    {
+      label: "Campus pickup orders",
+      value: dashboard?.pickupOrders ?? 0,
+      icon: Package,
+      href: "/admin/orders",
+    },
+    {
+      label: "Delivery orders",
+      value: dashboard?.deliveryOrders ?? 0,
+      icon: Truck,
+      href: "/admin/orders",
+    },
 
     {
       label: "Orders in progress",
@@ -155,7 +173,7 @@ export default function AdminDashboard() {
 
       icon: XCircle,
 
-      href: "/admin/orders",
+      href: "/admin/orders?status=CANCELLED",
     },
 
     {
@@ -833,9 +851,9 @@ export default function AdminDashboard() {
                 },
 
                 {
-                  label: "View sales reports",
+                  label: "View completed orders",
 
-                  href: "/admin/reports",
+                  href: "/admin/orders?status=COMPLETED",
 
                   icon: Wallet,
                 },

@@ -20,6 +20,7 @@ import type {
 interface Props {
   value: FulfillmentMethod;
   canDeliver: boolean;
+  pickupPoint?: string;
   loading?: boolean;
   onChange: (value: FulfillmentMethod) => void;
 }
@@ -27,6 +28,7 @@ interface Props {
 export default function FulfillmentSelector({
   value,
   canDeliver,
+  pickupPoint,
   loading = false,
   onChange,
 }: Props) {
@@ -54,8 +56,8 @@ export default function FulfillmentSelector({
           </Text>
 
           <Text className="text-sm text-muted-foreground">
-            Collect your order at the designated
-            UC merchandise pickup location.
+            Collect at {pickupPoint || "the designated campus pickup location"}.
+            {!loading && !canDeliver && " Bring a valid ID and your order number."}
           </Text>
 
         </View>
@@ -102,7 +104,7 @@ export default function FulfillmentSelector({
               ? "Checking eligibility..."
               : canDeliver
                 ? "Deliver to your selected address."
-                : "Available only to verified UC students."}
+                : "Delivery unlocks after UC student verification."}
           </Text>
 
         </View>

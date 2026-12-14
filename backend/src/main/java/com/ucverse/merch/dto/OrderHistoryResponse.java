@@ -7,6 +7,8 @@ public record OrderHistoryResponse(
 
     String date,
 
-    String note
+    String note,
+
+    String actor
 
 ) {}

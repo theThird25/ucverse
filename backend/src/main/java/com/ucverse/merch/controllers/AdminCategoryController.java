@@ -60,7 +60,7 @@ public class AdminCategoryController {
             @PathVariable String id) {
 
         if (id == null
-                || !id.matches("^[a-zA-Z0-9_-]{1,100}$")) {
+                || !id.matches("^[a-z0-9-]{2,50}$")) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

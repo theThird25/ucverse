@@ -300,7 +300,7 @@ export default function ProtectedRoute({
       );
     }
 
-    return <Outlet />;
+    return <Outlet key={user.uid} />;
   }
 
   return (

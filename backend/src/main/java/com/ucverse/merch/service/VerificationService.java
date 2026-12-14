@@ -107,7 +107,7 @@ public class VerificationService {
 
                 return repository.findAll()
                                 .stream()
-                                .map(VerificationResponse::from)
+                                .map(VerificationResponse::forAdmin)
                                 .toList();
         }
 
@@ -128,7 +128,7 @@ public class VerificationService {
                 return repository.review(
                                 requestId,
                                 request,
-                                principal.uid());
+                                principal.uid(), studentIdPattern);
         }
 
         public boolean canDeliver(

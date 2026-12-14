@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
   useEffect,
   useState,
@@ -160,6 +161,12 @@ export default function ShopScreen({
     inStock: inStock ? true : undefined,
     ...priceFilter,
   });
+
+  function refreshAll() {
+    refresh();
+    categoriesState.refresh();
+  }
+  useForegroundRefresh(refreshAll);
 
   function applyPriceFilter() {
     const min =
@@ -450,7 +457,7 @@ export default function ShopScreen({
         keyExtractor={(item) => item.id}
         numColumns={2}
         refreshing={loading}
-        onRefresh={refresh}
+        onRefresh={refreshAll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: 12,

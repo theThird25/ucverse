@@ -34,12 +34,12 @@ export function formatOrderStatus(
     PENDING: "Pending",
     CONFIRMED: "Confirmed",
     PREPARING: "Preparing",
-    READY_FOR_PICKUP: "Ready for pickup",
-    SHIPPED: "Shipped",
+    READY_FOR_PICKUP: "Ready for Pick-up",
+    SHIPPED: "Out for Delivery",
     COMPLETED: "Completed",
     CANCELLED: "Cancelled",
     PROCESSING: "Preparing",
-    OUT_FOR_DELIVERY: "Shipped",
+    OUT_FOR_DELIVERY: "Out for Delivery",
   };
 
   return labels[status] ?? status;

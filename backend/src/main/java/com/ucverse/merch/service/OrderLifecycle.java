@@ -41,7 +41,7 @@ public final class OrderLifecycle {
         }
 
         if (current.equals(next)) {
-            return;
+            throw conflict("Order already has this status.");
         }
 
         if (isTerminal(current)) {
@@ -69,6 +69,12 @@ public final class OrderLifecycle {
 
             throw conflict(
                     "Invalid fulfillment method.");
+        }
+
+        if (!"ONLINE_PAYMENT".equals(paymentMethod)
+                && !(pickup && "CASH_ON_PICKUP".equals(paymentMethod)
+                    && ("UNPAID".equals(paymentStatus) || "PAID".equals(paymentStatus)))) {
+            throw conflict("Invalid payment method or status for this fulfillment.");
         }
 
         boolean allowed = switch (current) {

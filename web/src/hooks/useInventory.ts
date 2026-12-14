@@ -43,7 +43,7 @@ export function useInventory(): UseInventoryReturn {
 
     enabled,
 
-    staleTime: 15000,
+    staleTime: 0,
 
     retry: false,
   });

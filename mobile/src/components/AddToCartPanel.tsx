@@ -61,7 +61,7 @@ export default function AddToCartPanel({
 
   const available = Math.max(
     0,
-    stock - alreadyInCart
+    Math.min(stock, 99) - alreadyInCart
   );
 
   useEffect(() => {

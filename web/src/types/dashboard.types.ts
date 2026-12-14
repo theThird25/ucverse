@@ -54,6 +54,9 @@ export interface DashboardResponse {
   totalCustomers: number;
 
   verifiedStudents: number;
+  nonUcCustomers: number;
+  pickupOrders: number;
+  deliveryOrders: number;
 
   pendingVerifications: number;
 

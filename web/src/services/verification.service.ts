@@ -16,6 +16,9 @@ export interface VerificationRecord {
   remarks: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
+  approvedAt?: string | null;
+  approvedBy?: string | null;
+  approvalRemarks?: string | null;
   reviewedBy?: string | null;
   contactNumber?: string | null;
 }
@@ -46,7 +49,7 @@ export const verificationService = {
   },
 
   getEligibility(signal?: AbortSignal) {
-    return apiRequest<{ canDeliver: boolean }>(
+    return apiRequest<{ canDeliver: boolean; pickupPoint: string }>(
       "/verification/eligibility",
       {
         method: "GET",

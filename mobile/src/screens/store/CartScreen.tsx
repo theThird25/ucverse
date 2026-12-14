@@ -1,5 +1,6 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
-  useCallback,
+  useEffect,
   useState,
 } from "react";
 
@@ -16,9 +17,7 @@ import {
   ShoppingCart,
 } from "lucide-react-native";
 
-import {
-  useFocusEffect,
-} from "@react-navigation/native";
+
 
 import type {
   BottomTabScreenProps,
@@ -31,6 +30,8 @@ import { Text } from "@/components/ui/text";
 
 import CartItemCard from "@/components/CartItemCard";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { checkoutKey } from "@/utils/checkout-key";
 import CheckoutScreen from "@/screens/checkout/CheckoutScreen";
 
 import OrderConfirmationScreen from "@/screens/checkout/OrderConfirmationScreen";
@@ -61,7 +62,12 @@ type Props = BottomTabScreenProps<
   "Cart"
 >;
 
-export default function CartScreen({
+export default function CartScreen(props: Props) {
+  const { user } = useAuth();
+  return <CartSession key={user?.uid ?? "guest"} {...props} />;
+}
+
+function CartSession({
   navigation,
 }: Props) {
   const [checkoutOwner, setCheckoutOwner] =
@@ -78,6 +84,7 @@ export default function CartScreen({
     cartCount,
     loading: cartLoading,
     storageError,
+    retryStorage,
     clearCart,
   } = useCart();
 
@@ -96,19 +103,31 @@ export default function CartScreen({
     hasUnavailableItems,
   } = useCartProducts();
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh])
-  );
+  useForegroundRefresh(refresh);
 
+  // A successful checkout may have consumed the last unit before the response was lost.
+  const uid = user?.uid;
+  const cartKey = JSON.stringify(items);
+  const [savedCart, setSavedCart] = useState<string | null>(null);
+  useEffect(() => {
+    setSavedCart(null);
+    if (!uid || !hasUnavailableItems || checkoutOwner || createdOrder || paymentOrder) return;
+    let active = true;
+    checkoutKey(uid, cartKey)
+      .then(key => AsyncStorage.getItem(key))
+      .then(id => { if (active && id) setSavedCart(cartKey); })
+      .catch(() => { /* Keep checkout disabled if storage is unavailable. */ });
+    return () => { active = false; };
+  }, [uid, cartKey, hasUnavailableItems, checkoutOwner, createdOrder, paymentOrder]);
+
+  const recovering = hasUnavailableItems && savedCart === cartKey;
   const canCheckout =
     !cartLoading &&
     !authLoading &&
     !loading &&
     !error &&
     !storageError &&
-    !hasUnavailableItems &&
+    (!hasUnavailableItems || recovering) &&
     items.length > 0;
 
   function resetCheckout() {
@@ -253,8 +272,8 @@ export default function CartScreen({
         onPaymentComplete={
           handlePaymentComplete
         }
-        onBack={() => {
-          setCreatedOrder(paymentOrder);
+        onBack={(latest) => {
+          setCreatedOrder(latest);
           setPaymentOrder(null);
         }}
       />
@@ -280,12 +299,17 @@ export default function CartScreen({
 
         <OrderConfirmationScreen
           order={createdOrder}
+          onUpdated={latest => setCreatedOrder(previous =>
+            previous?.id === latest.id ? latest : previous
+          )}
           onContinueShopping={
             handleContinueShopping
           }
           onViewOrders={() => {
             resetCheckout();
-            navigation.navigate("Account", { ordersAt: Date.now() });
+            navigation.navigate("Account", {
+              ordersAt: Date.now(), orderId: createdOrder.id, owner: user.uid,
+            });
           }}
         />
 
@@ -367,9 +391,10 @@ export default function CartScreen({
         </Text>
 
         {storageError ? (
-          <Text className="text-center text-destructive">
-            {storageError}
-          </Text>
+          <>
+            <Text className="text-center text-destructive">{storageError}</Text>
+            <Button variant="outline" onPress={retryStorage}><Text>Retry cart storage</Text></Button>
+          </>
         ) : null}
 
         <Button
@@ -446,6 +471,7 @@ export default function CartScreen({
             {error || storageError}
           </Text>
 
+          {storageError && <Button variant="outline" onPress={retryStorage}><Text>Retry cart storage</Text></Button>}
           {error && (
             <Button
               variant="outline"
@@ -570,7 +596,7 @@ export default function CartScreen({
               ? "Sign in to checkout"
               : !user.emailVerified
                 ? "Verify email to checkout"
-                : "Proceed to checkout"}
+                : recovering ? "Check interrupted checkout" : "Proceed to checkout"}
           </Text>
 
           <ArrowRight

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
     useCallback,
@@ -18,6 +19,7 @@ import type {
 } from "@/types/storefront.types";
 
 export function useAdminProducts() {
+  const queryClient = useQueryClient();
   const [products, setProducts] =
     useState<StoreProduct[]>([]);
 
@@ -78,6 +80,7 @@ export function useAdminProducts() {
       const created =
         await createAdminProduct(data);
 
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
       setProducts(current => [
         created,
         ...current.filter(
@@ -110,6 +113,7 @@ export function useAdminProducts() {
       const updated =
         await updateAdminProduct(id, data);
 
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
       setProducts(current =>
         current.map(product =>
           product.id === id
@@ -146,6 +150,7 @@ export function useAdminProducts() {
           isActive
         );
 
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
       setProducts(current =>
         current.map(product =>
           product.id === id

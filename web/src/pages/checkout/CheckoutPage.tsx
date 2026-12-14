@@ -37,6 +37,7 @@ import type {
 export default function CheckoutPage() {
 
   const { user, loading } = useAuth();
+  const recoveryClient = useQueryClient();
   const navigate = useNavigate();
 
   const {
@@ -66,6 +67,8 @@ export default function CheckoutPage() {
           if (order.customerId !== user?.uid) throw new Error("Account changed.");
           localStorage.removeItem(storageKey);
           cartReset.current(order.items);
+          void recoveryClient.invalidateQueries({ queryKey: ["products"] });
+          void recoveryClient.invalidateQueries({ queryKey: ["server-orders"] });
           navigate("/order-confirmation?order=" + encodeURIComponent(order.id), { replace: true });
           return;
         }
@@ -80,7 +83,7 @@ export default function CheckoutPage() {
     }
     void recover(key);
     return () => { active = false; };
-  }, [key, loading, cartLoading, navigate, user?.uid]);
+  }, [key, loading, cartLoading, navigate, user?.uid, recoveryClient]);
 
   if (recovery?.failed && recovery.key === key) {
     return <CheckoutNotice title="Unable to check your last checkout."
@@ -172,7 +175,7 @@ function CheckoutFormContent({
 
   const queryClient = useQueryClient();
   const { profile } = useCustomerProfile();
-  const { canDeliver, loading: checkingDelivery, error: deliveryError, refresh } = useStudentVerification();
+  const { canDeliver, pickupPoint, loading: checkingDelivery, error: deliveryError, refresh } = useStudentVerification();
 
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -360,6 +363,7 @@ function CheckoutFormContent({
       );
 
       removePurchased(order.items);
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
       void queryClient.invalidateQueries({ queryKey: ["server-orders"] });
 
       if (
@@ -478,6 +482,7 @@ function CheckoutFormContent({
           <FulfillmentSelector
             value={form.fulfillmentMethod}
             canDeliver={canDeliver}
+            pickupPoint={pickupPoint}
             address={form.deliveryAddress}
 
             onChange={(method) => {

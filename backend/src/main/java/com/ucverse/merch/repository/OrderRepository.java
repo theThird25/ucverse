@@ -104,13 +104,48 @@ public class OrderRepository {
             if (!snapshot.exists()) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Checkout not found.");
             }
-            return getCustomerOrder(uid, snapshot.getString("orderId"));
+            String orderId = snapshot.getString("orderId");
+            if (orderId == null || !orderId.matches("[a-zA-Z0-9_-]{1,100}")) {
+                throw conflict("Invalid checkout record.");
+            }
+            return getCustomerOrder(uid, orderId);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw databaseError(exception);
         } catch (ExecutionException exception) {
             throw databaseError(exception);
         }
+    }
+
+    // Store a digest, not a second copy of contact and delivery information.
+    private static final tools.jackson.databind.json.JsonMapper CHECKOUT_JSON =
+            tools.jackson.databind.json.JsonMapper.builder().build();
+
+    static String checkoutFingerprint(CreateOrderRequest request) {
+        var lines = request.items() == null ? null : request.items().stream()
+                .sorted(Comparator.comparing(CreateOrderRequest.Line::productId)
+                        .thenComparing(CreateOrderRequest.Line::size))
+                .toList();
+        var canonical = new CreateOrderRequest(request.checkoutId(), request.fulfillmentMethod(),
+                request.paymentMethod(), request.fullName(), request.contactNumber(), request.deliveryAddress(),
+                request.notes(), lines, request.customerId(), request.locationCodes());
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(CHECKOUT_JSON.writeValueAsBytes(canonical));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    static String replayCheckout(DocumentSnapshot existing, String fingerprint) {
+        String id = existing.getString("orderId");
+        if (id == null || !id.matches("[a-zA-Z0-9_-]{1,100}")
+                || !fingerprint.equals(existing.getString("fingerprint"))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This checkout ID is already in use. Recover the order before trying again.");
+        }
+        return id;
     }
 
     // Create order atomically.
@@ -124,6 +159,7 @@ public class OrderRepository {
     ) {
 
         String uid = principal.uid();
+        String fingerprint = checkoutFingerprint(request);
         String platform = switch (clientPlatform.toUpperCase(java.util.Locale.ROOT)) {
             case "ANDROID", "IOS", "WEB" -> clientPlatform.toUpperCase(java.util.Locale.ROOT);
             default -> "UNKNOWN";
@@ -151,20 +187,15 @@ public class OrderRepository {
 
                         if (existingCheckout.exists()) {
 
-                            String existingId = existingCheckout.getString("orderId");
-
-                            if (existingId == null) {
-
-                                throw conflict(
-                                        "Invalid checkout record.");
-                            }
-
-                            return existingId;
+                            return replayCheckout(existingCheckout, fingerprint);
                         }
 
                         DocumentSnapshot customerData = transaction.get(customer).get();
 
-                        long next = Math.incrementExact(number(transaction.get(sequence).get().get("value")));
+                        var counter = transaction.get(sequence).get();
+                        long last = counter.exists() ? number(counter.get("value")) : 0L;
+                        if (last < 0 || last == Long.MAX_VALUE) throw conflict("Invalid order counter.");
+                        long next = last + 1;
 
                         if (!customerData.exists()) {
 
@@ -177,14 +208,17 @@ public class OrderRepository {
                                 customerData,
                                 request);
 
-                        boolean serverCart = request.items() == null || "ANDROID".equals(platform)
-                                || "IOS".equals(platform);
+                        boolean serverCart = request.items() == null;
+                        Object savedLines = serverCart ? transaction.get(cart).get().get("items") : null;
                         List<Map<String, Object>> cartItems = serverCart
-                                ? readMaps(transaction.get(cart).get().get("items"))
+                                ? readMaps(savedLines)
                                 : request.items().stream().map(line -> Map.<String, Object>of(
                                         "productId", line.productId(), "size", line.size(),
                                         "quantity", (long) line.quantity())).toList();
 
+                        if (savedLines instanceof List<?> stored && stored.size() != cartItems.size()) {
+                            throw conflict("Your shopping bag contains an invalid line.");
+                        }
                         if (cartItems.isEmpty()) {
 
                             throw conflict(
@@ -215,6 +249,7 @@ public class OrderRepository {
 
                         List<StockChange> changes = new ArrayList<>();
 
+                        var seen = new java.util.HashSet<List<String>>();
                         long subtotal = 0L;
 
                         // All Firestore reads occur before writes.
@@ -240,6 +275,7 @@ public class OrderRepository {
                                         "Invalid cart item.");
                             }
 
+                            if (!seen.add(List.of(productId, size))) throw conflict("Duplicate product and size.");
                             DocumentSnapshot product = products.get(productId);
 
                             if (product == null) {
@@ -469,7 +505,7 @@ public class OrderRepository {
                                 List.of(
                                         historyEntry(
                                                 "PENDING",
-                                                "Order placed.",
+                                                "Order placed.", "Customer", uid,
                                                 now)));
 
                         // Begin Firestore writes.
@@ -514,6 +550,7 @@ public class OrderRepository {
                                 Map.of(
 
                                         "orderId", order.getId(),
+                                        "fingerprint", fingerprint,
 
                                         "createdAt", now));
 
@@ -723,7 +760,20 @@ public class OrderRepository {
             OrderStatusRequest request,
             AuthPrincipal principal) {
 
+        return updateStatus(orderId, request, principal, null);
+    }
+
+    public void expireUnpaid(String orderId, String customerId, long minutes) {
+        updateStatus(orderId, new OrderStatusRequest(com.ucverse.merch.model.OrderStatus.CANCELLED,
+                "Online payment expired."), new AuthPrincipal(customerId, "", false, false), minutes);
+    }
+
+    private OrderResponse updateStatus(String orderId, OrderStatusRequest request,
+            AuthPrincipal principal, Long expirationMinutes) {
         DocumentReference reference = orderRef(orderId);
+        boolean automatic = expirationMinutes != null;
+        String actor = automatic ? "System" : principal.admin() ? "Administrator" : "Customer";
+        String performedBy = automatic ? "SYSTEM" : principal.uid();
 
         try {
 
@@ -765,6 +815,13 @@ public class OrderRepository {
                     }
                 }
 
+                if (automatic && (!"ONLINE_PAYMENT".equals(paymentMethod)
+                        || order.getTimestamp("createdAt") == null
+                        || !com.ucverse.merch.service.PaymentExpirationService.expired(
+                            order.getTimestamp("createdAt"), Timestamp.now(), expirationMinutes))) {
+                    throw conflict("Order is not eligible for expiration.");
+                }
+
                 // Prevent duplicate updates and stock restoration.
 
                 if (nextStatus.equals(currentStatus)) {
@@ -792,7 +849,7 @@ public class OrderRepository {
                     restoreInventory(
                             transaction,
                             order,
-                            principal.uid(),
+                            performedBy,
                             now);
 
                     updates.put(
@@ -801,7 +858,7 @@ public class OrderRepository {
 
                     updates.put(
                             "cancelledBy",
-                            principal.uid());
+                            performedBy);
 
                     updates.put(
                             "cancellationReason",
@@ -854,8 +911,7 @@ public class OrderRepository {
                                 text(request.note()).isBlank()
                                         ? "Order status updated."
                                         : request.note().trim(),
-
-                                now));
+                                actor, performedBy, now));
 
                 updates.put(
                         "status",
@@ -870,8 +926,10 @@ public class OrderRepository {
                         history);
 
                 if ("COMPLETED".equals(nextStatus)) {
+                    long completedAmount = number(order.get("totalCentavos"));
+                    if (completedAmount <= 0) throw conflict("Invalid stored order amount.");
                     transaction.update(customerRef(order.getString("customerId")),
-                            "completedTotalCentavos", FieldValue.increment(number(order.get("totalCentavos"))));
+                            "completedTotalCentavos", FieldValue.increment(completedAmount));
                 }
                 transaction.update(
                         reference,
@@ -925,6 +983,9 @@ public class OrderRepository {
     ) throws Exception {
 
         List<Map<String, Object>> items = readMaps(order.get("items"));
+        if (items.isEmpty() || !(order.get("items") instanceof List<?> raw) || raw.size() != items.size()) {
+            throw conflict("Invalid stored order lines.");
+        }
 
         Map<String, Map<String, Long>> stocks = new HashMap<>();
 
@@ -938,7 +999,7 @@ public class OrderRepository {
 
             long quantity = number(item.get("quantity"));
 
-            if (quantity <= 0) {
+            if (quantity <= 0 || !productId.matches("[a-zA-Z0-9_-]{1,100}") || size.isBlank()) {
 
                 throw conflict(
                         "Invalid stored order quantity.");
@@ -962,7 +1023,8 @@ public class OrderRepository {
                 stocks.put(productId, stock);
             }
 
-            long previous = stock.getOrDefault(size, 0L);
+            if (!stock.containsKey(size)) throw conflict("Ordered size requires inventory reconciliation.");
+            long previous = stock.get(size);
 
             long updated = Math.addExact(previous, quantity);
 
@@ -1077,41 +1139,8 @@ public class OrderRepository {
         transaction.set(reference, data);
     }
 
-    private Map<String, Long> readStock(
-            DocumentSnapshot product) {
-
-        Map<String, Long> result = new HashMap<>();
-
-        Object raw = product.get("stockBySize");
-
-        if (raw instanceof Map<?, ?> map) {
-
-            for (var entry : map.entrySet()) {
-
-                if (entry.getKey() instanceof String size
-
-                        && entry.getValue() instanceof Number stock) {
-
-                    long quantity = stock.longValue();
-
-                    if (quantity < 0) {
-
-                        throw conflict(
-                                "Invalid inventory data.");
-                    }
-
-                    result.put(size, quantity);
-                }
-            }
-        }
-
-        if (totalStock(result) != number(product.get("stock"))) {
-
-            throw conflict(
-                    "Product inventory requires reconciliation.");
-        }
-
-        return result;
+    private Map<String, Long> readStock(DocumentSnapshot product) {
+        return ProductStock.read(product);
     }
 
     private long totalStock(
@@ -1120,7 +1149,7 @@ public class OrderRepository {
         return stock.values()
                 .stream()
                 .mapToLong(Long::longValue)
-                .sum();
+                .reduce(0L, Math::addExact);
     }
 
     private Map<String, Object> historyEntry(
@@ -1128,7 +1157,7 @@ public class OrderRepository {
             String status,
 
             String note,
-
+            String actor, String performedBy,
             Timestamp date
 
     ) {
@@ -1138,6 +1167,8 @@ public class OrderRepository {
                 "status", status,
 
                 "note", note,
+                "actor", actor,
+                "performedBy", performedBy,
 
                 "date", date);
     }
@@ -1175,11 +1206,8 @@ public class OrderRepository {
 
     private long number(Object value) {
 
-        return value instanceof Number number
-
-                ? number.longValue()
-
-                : 0L;
+        if (value instanceof Long number) return number;
+        throw conflict("Stored order data must use whole numbers.");
     }
 
     private String text(Object value) {

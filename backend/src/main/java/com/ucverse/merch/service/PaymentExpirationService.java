@@ -1,7 +1,5 @@
 package com.ucverse.merch.service;
 
-import java.util.List;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,10 +9,7 @@ import org.springframework.stereotype.Service;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
-import com.ucverse.merch.dto.OrderStatusRequest;
-import com.ucverse.merch.model.OrderStatus;
 import com.ucverse.merch.repository.OrderRepository;
-import com.ucverse.merch.security.AuthPrincipal;
 
 @Service
 public class PaymentExpirationService {
@@ -59,16 +54,23 @@ public class PaymentExpirationService {
             Timestamp now = Timestamp.now();
 
 
-            List<DocumentSnapshot> orders = firestore.collection("orders")
+            var orders = firestore.collection("orders")
                     .whereEqualTo("status", "PENDING")
                     .get()
                     .get()
-                    .getDocuments()
-                    .stream()
-                    .map(document -> (DocumentSnapshot) document)
-                    .toList();
+                    .getDocuments();
+            expirePending(orders, now);
 
-            for (DocumentSnapshot order : orders) {
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        } catch (Exception exception) {
+            logger.error("Unable to check expired payments.");
+        }
+    }
+
+    void expirePending(Iterable<? extends DocumentSnapshot> orders, Timestamp now) {
+        for (DocumentSnapshot order : orders) {
+            try {
 
                 String paymentMethod = order.getString("paymentMethod");
 
@@ -97,45 +99,11 @@ public class PaymentExpirationService {
                     continue;
                 }
 
-                try {
-
-                    AuthPrincipal customer = new AuthPrincipal(
-                            customerId,
-                            "",
-                            false,
-                            false);
-
-                    orderRepository.updateStatus(
-                            order.getId(),
-
-                            new OrderStatusRequest(
-                                    OrderStatus.CANCELLED,
-                                    "Online payment expired."),
-
-                            customer);
-
-                    logger.info(
-                            "Expired unpaid order: {}",
-                            order.getId());
-
-                } catch (Exception exception) {
-
-                    logger.warn(
-                            "Unable to expire order {}: {}",
-                            order.getId(),
-                            exception.getMessage());
-                }
+                orderRepository.expireUnpaid(order.getId(), customerId, expirationMinutes);
+                logger.info("Expired unpaid order: {}", order.getId());
+            } catch (RuntimeException exception) {
+                logger.warn("Unable to expire order {}", order.getId());
             }
-
-        } catch (InterruptedException exception) {
-
-            Thread.currentThread().interrupt();
-
-        } catch (Exception exception) {
-
-            logger.error(
-                    "Unable to check expired payments.",
-                    exception);
         }
     }
 }

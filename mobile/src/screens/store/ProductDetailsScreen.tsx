@@ -50,7 +50,7 @@ export default function ProductDetailsScreen({
   navigation,
   route,
 }: Props) {
-  const { productId } = route.params;
+  const productId = route.params?.productId;
 
   const [product, setProduct] =
     useState<ApiProduct | null>(null);
@@ -88,6 +88,9 @@ export default function ProductDetailsScreen({
       setImageError(false);
 
       try {
+        if (!productId || !/^[a-zA-Z0-9_-]{1,100}$/.test(productId)) {
+          throw new Error("This product is unavailable.");
+        }
         const data =
           await productService.getProduct(
             productId,

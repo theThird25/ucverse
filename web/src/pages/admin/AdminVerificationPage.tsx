@@ -481,6 +481,12 @@ export default function AdminVerificationPage() {
 
           </label>
 
+          {selected.approvedAt && (
+            <p className="text-sm text-muted-foreground">
+              Approved by {selected.approvedBy || "administrator"} on {new Date(selected.approvedAt).toLocaleString()}
+              {selected.approvalRemarks && " - " + selected.approvalRemarks}
+            </p>
+          )}
           {selected.reviewedAt && (
             <p className="text-sm text-muted-foreground">
               Reviewed by {selected.reviewedBy || "administrator"} on {new Date(selected.reviewedAt).toLocaleString()}

@@ -1,5 +1,6 @@
 package com.ucverse.merch.repository;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -135,9 +136,44 @@ public class ProductRepository {
                 }
             }
             if (create) transaction.create(product, data);
-            else transaction.update(product, data);
+            else if (data.get("sizes") instanceof List<?> sizes) {
+                var current = transaction.get(product).get();
+                if (!current.exists()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found.");
+                var updates = new LinkedHashMap<>(data);
+                if (!sizes.equals(current.get("sizes"))) {
+                    var stock = resizedStock(current, sizes);
+                    if (current.get("sizes") instanceof List<?> previous && !sizes.containsAll(previous)) {
+                        // Cancellation or expiration can still return an ordered unit.
+                        var open = firestore.collection("orders").whereIn("status", List.of("PENDING", "CONFIRMED"));
+                        for (var order : transaction.get(open).get().getDocuments()) {
+                            if (!(order.get("items") instanceof List<?> items)) continue;
+                            for (var line : items) {
+                                if (line instanceof Map<?, ?> item && product.getId().equals(item.get("productId"))
+                                        && !sizes.contains(item.get("size"))) {
+                                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                            "Keep sizes referenced by pending or confirmed orders.");
+                                }
+                            }
+                        }
+                    }
+                    updates.put("stockBySize", stock);
+                }
+                transaction.update(product, updates);
+            } else transaction.update(product, data);
             return null;
         }).get();
+    }
+
+    static Map<String, Long> resizedStock(DocumentSnapshot product, List<?> sizes) {
+        var result = new LinkedHashMap<String, Long>();
+        for (Object size : sizes) result.put((String) size, 0L);
+        for (var entry : ProductStock.read(product).entrySet()) {
+            if (entry.getValue() > 0 && !result.containsKey(entry.getKey())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Remove stock in Inventory before removing a size.");
+            }
+            if (entry.getValue() > 0) result.put(entry.getKey(), entry.getValue());
+        }
+        return result;
     }
 
     public void deletePermanently(String id) {

@@ -337,7 +337,8 @@ public class VerificationRepository {
 
             VerificationReviewRequest request,
 
-            String administratorUid
+            String administratorUid,
+            String studentIdPattern
 
     ) {
 
@@ -453,8 +454,8 @@ public class VerificationRepository {
 
                     if (request.status() == StudentVerificationStatus.VERIFIED) {
                         String number = verification.getString("studentNumber");
-                        if (number == null || number.isBlank()) {
-                            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student number is missing.");
+                        if (number == null || number.isBlank() || !number.matches(studentIdPattern)) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid student number format.");
                         }
                         // Include legacy verified profiles and serialize competing approvals.
                         var matches = transaction.get(customers().whereEqualTo("studentNumber", number)).get();
@@ -587,7 +588,7 @@ public class VerificationRepository {
                 }
             ).get();
 
-            return VerificationResponse.from(
+            return VerificationResponse.forAdmin(
                     findById(requestId)
             );
 

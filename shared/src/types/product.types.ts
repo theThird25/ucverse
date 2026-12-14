@@ -46,6 +46,7 @@ export interface ProductRequest {
 }
 
 export interface CategoryRequest {
+  create?: boolean;
   name: string;
   description?: string;
 }

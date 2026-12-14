@@ -7,7 +7,6 @@ import {
 
 import {
     ActivityIndicator,
-    AppState,
     FlatList,
     View,
 } from "react-native";
@@ -19,9 +18,7 @@ import {
     Search,
 } from "lucide-react-native";
 
-import {
-    useFocusEffect,
-} from "@react-navigation/native";
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,6 +40,7 @@ import type {
 } from "@/types/order.types";
 
 interface Props {
+  initialOrderId?: string;
   onBack: () => void;
 }
 
@@ -63,7 +61,7 @@ const FILTERS: {
 ];
 
 export default function OrdersScreen({
-  onBack,
+  onBack, initialOrderId,
 }: Props) {
   const { user } = useAuth();
 
@@ -73,7 +71,7 @@ export default function OrdersScreen({
     useState<ServerOrder[]>([]);
 
   const [selectedOrderId, setSelectedOrderId] =
-    useState<string | null>(null);
+    useState<string | null>(initialOrderId ?? null);
 
   const [search, setSearch] =
     useState("");
@@ -94,28 +92,13 @@ export default function OrdersScreen({
     setRevision((value) => value + 1);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh])
-  );
+  useForegroundRefresh(() => {
+    if (!selectedOrderId) refresh();
+  });
 
   useEffect(() => {
-    const subscription =
-      AppState.addEventListener(
-        "change",
-        (state) => {
-          if (state === "active") {
-            refresh();
-          }
-        }
-      );
-
-    return () => subscription.remove();
-
-  }, [refresh]);
-
-  useEffect(() => {
+    if (selectedOrderId) return;
+    const controller = new AbortController();
     let active = true;
 
     async function loadOrders() {
@@ -124,7 +107,7 @@ export default function OrdersScreen({
 
       try {
         const result =
-          await orderService.getOrders();
+          await orderService.getOrders(controller.signal);
 
         if (!active) return;
 
@@ -166,9 +149,10 @@ export default function OrdersScreen({
 
     return () => {
       active = false;
+      controller.abort();
     };
 
-  }, [uid, revision]);
+  }, [uid, revision, selectedOrderId]);
 
   const customerOrders = useMemo(
     () =>
@@ -248,7 +232,6 @@ export default function OrdersScreen({
         orderId={selectedOrderId}
         onBack={() => {
           setSelectedOrderId(null);
-          refresh();
         }}
       />
     );

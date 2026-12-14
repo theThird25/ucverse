@@ -539,6 +539,7 @@ async function seedCustomerProfile(account) {
         customerId: account.uid,
 
         customerName: name,
+        contactNumber: "09170000000",
 
         email: account.email,
 

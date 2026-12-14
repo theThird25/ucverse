@@ -17,12 +17,13 @@ import type {
     AppNotification,
 } from "@/types/notification.types";
 
-export function useNotifications() {
+export function useNotifications(focused: boolean) {
   const { user } = useAuth();
 
   const uid = user?.uid;
 
   const enabled =
+    focused &&
     !!uid &&
     user?.emailVerified === true &&
     user.role === "CUSTOMER";

@@ -20,14 +20,17 @@ import com.ucverse.merch.security.AuthPrincipal;
 public class CustomerService {
 
     private final CustomerRepository repository;
+    private final PsgcService psgc;
 
     private final String studentIdPattern;
 
     public CustomerService(
             CustomerRepository repository,
+            PsgcService psgc,
             @org.springframework.beans.factory.annotation.Value("${app.student-id-pattern:^[0-9]+(-[0-9]+)*$}") String studentIdPattern
     ) {
         this.repository = repository;
+        this.psgc = psgc;
         this.studentIdPattern = studentIdPattern;
     }
 
@@ -212,6 +215,7 @@ public class CustomerService {
 
         Map<String, Object> data = new HashMap<>();
 
+        psgc.validateProfile(location);
         String first = firstName.trim();
         String middle = clean(middleName);
         String last = lastName.trim();

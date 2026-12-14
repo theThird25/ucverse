@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
     useEffect,
     useRef,
@@ -12,11 +13,8 @@ import {
     View,
 } from "react-native";
 
-import {
-    digestStringAsync,
-    CryptoDigestAlgorithm,
-    randomUUID,
-} from "expo-crypto";
+import { randomUUID } from "expo-crypto";
+import { checkoutKey } from "@/utils/checkout-key";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { orderService } from "@/services/order.service";
@@ -98,8 +96,10 @@ export default function CheckoutScreen({
 
   const {
     canDeliver,
+    pickupPoint,
     loading: eligibilityLoading,
     error: eligibilityError,
+    refresh: refreshEligibility,
   } = useStudentVerification();
 
   const [fullName, setFullName] =
@@ -154,6 +154,9 @@ export default function CheckoutScreen({
   const uid = user?.uid;
 
   const cartKey = JSON.stringify(items);
+  useForegroundRefresh(() => {
+    if (!submittingRef.current && !pendingRequest.current) refreshEligibility();
+  });
 
   useEffect(() => {
     let active = true;
@@ -178,9 +181,7 @@ export default function CheckoutScreen({
       }
 
       try {
-        const key = "ucverse-checkout:" + await digestStringAsync(
-          CryptoDigestAlgorithm.SHA256, uid + ":" + cartKey
-        );
+        const key = await checkoutKey(uid, cartKey);
         const savedId = await AsyncStorage.getItem(key);
         if (savedId) {
           try {
@@ -262,12 +263,12 @@ export default function CheckoutScreen({
 
   useEffect(() => {
     if (
-      !canDeliver &&
+      !eligibilityLoading && !submitting && !pendingRequest.current && !canDeliver &&
       fulfillmentMethod === "DELIVERY"
     ) {
       setFulfillmentMethod("PICKUP");
     }
-  }, [canDeliver, fulfillmentMethod]);
+  }, [canDeliver, fulfillmentMethod, eligibilityLoading, submitting]);
 
   function changeFulfillment(
     method: FulfillmentMethod
@@ -311,11 +312,9 @@ export default function CheckoutScreen({
     }
 
     if (
-      !/^\+?[0-9\s\-()]{7,20}$/.test(
-        contactNumber.trim()
-      )
+      !/^(\+63|0)9[0-9]{9}$/.test(contactNumber.replace(/[()\s-]/g, ""))
     ) {
-      return "Enter a valid contact number.";
+      return "Enter a Philippine mobile number starting with 09 or +639.";
     }
 
     if (fulfillmentMethod === "DELIVERY") {
@@ -410,13 +409,26 @@ export default function CheckoutScreen({
     setSubmitting(true);
 
     try {
-      const fingerprint = await digestStringAsync(
-        CryptoDigestAlgorithm.SHA256,
-        uid + ":" + cartKey
-      );
-      const storageKey = "ucverse-checkout:" + fingerprint;
+      const storageKey = await checkoutKey(uid, cartKey);
       const savedId = await AsyncStorage.getItem(storageKey);
-      if (savedId) request.checkoutId = savedId;
+      if (savedId) {
+        request.checkoutId = savedId;
+        // A lost POST response can leave stock lower than the reviewed snapshot.
+        // Recover before revalidating availability or attempting another write.
+        try {
+          const recovered = await orderService.findCheckout(savedId);
+          if (recovered.customerId !== uid || auth.currentUser?.uid !== uid) {
+            throw new Error("Account changed. Check My Orders.");
+          }
+          await AsyncStorage.removeItem(storageKey);
+          pendingRequest.current = null;
+          removePurchased(recovered.items);
+          onOrderCreated(recovered);
+          return;
+        } catch (err) {
+          if ((err as { status?: number }).status !== 404) throw err;
+        }
+      }
       if (!pendingRequest.current) {
         const latestCart =
           await checkoutService.prepareCart(
@@ -424,8 +436,9 @@ export default function CheckoutScreen({
           );
 
         if (
+          latestCart.items.length !== serverCart.items.length ||
           latestCart.items.some(line => !serverCart.items.some(previous =>
-            previous.productId === line.productId && previous.size === line.size &&
+            previous.productId === line.productId && previous.size === line.size && previous.quantity === line.quantity &&
             previous.unitPriceCentavos === line.unitPriceCentavos &&
             previous.availableStock === line.availableStock
           ))
@@ -472,7 +485,7 @@ export default function CheckoutScreen({
         typeof apiError.status === "number" &&
         apiError.status >= 400 &&
         apiError.status < 500 &&
-        apiError.status !== 408;
+        apiError.status !== 408 && apiError.status !== 429;
 
       if (definitiveFailure) {
         pendingRequest.current = null;
@@ -631,10 +644,12 @@ export default function CheckoutScreen({
           <FulfillmentSelector
             value={fulfillmentMethod}
             canDeliver={canDeliver}
+            pickupPoint={pickupPoint}
             loading={eligibilityLoading}
             onChange={changeFulfillment}
           />
 
+          {eligibilityError && <Button variant="outline" onPress={refreshEligibility}><Text>Retry delivery check</Text></Button>}
           {eligibilityError ? (
             <Text className="text-sm text-destructive">
               Delivery eligibility could not be confirmed.

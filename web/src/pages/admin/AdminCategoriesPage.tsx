@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useState,
@@ -27,6 +28,7 @@ import type {
 } from "@/services/admin-category.service";
 
 export default function AdminCategoriesPage() {
+  const queryClient = useQueryClient();
 
   const [categories, setCategories] =
     useState<AdminCategory[]>([]);
@@ -206,10 +208,10 @@ export default function AdminCategoriesPage() {
 
       .replace(/^-+|-+$/g, "");
 
-    if (!editingId && !slug) {
+    if (!editingId && (slug.length < 2 || slug.length > 50)) {
 
       setError(
-        "Use at least one letter or number in the category name."
+        "Choose a name that generates a category ID of 2 to 50 letters, numbers or hyphens."
       );
 
       return;
@@ -241,11 +243,13 @@ export default function AdminCategoriesPage() {
         await adminCategoryService.saveCategory(
           id,
           {
+            create: !editingId,
             name: cleanName,
             description: description.trim(),
           }
         );
 
+      void queryClient.invalidateQueries({ queryKey: ["categories"] });
       setCategories((previous) => [
 
         ...previous.filter(
@@ -312,6 +316,7 @@ export default function AdminCategoriesPage() {
       await adminCategoryService
         .deleteCategory(category.id);
 
+      void queryClient.invalidateQueries({ queryKey: ["categories"] });
       setCategories((previous) =>
 
         previous.filter(

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useRef,
@@ -65,6 +66,7 @@ function formatText(value: string) {
 }
 
 export default function OrderDetailsPage() {
+  const queryClient = useQueryClient();
   const { orderId } = useParams<{
     orderId: string;
   }>();
@@ -152,6 +154,7 @@ export default function OrderDetailsPage() {
     try {
       const updatedOrder =
         await orderService.cancelOrder(orderId);
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
 
       setOrder(updatedOrder);
 
@@ -258,8 +261,8 @@ export default function OrderDetailsPage() {
         : "SHIPPED",
 
       title: isPickup
-        ? "Ready for pickup"
-        : "Shipped",
+        ? "Ready for Pick-up"
+        : "Out for Delivery",
 
       description: isPickup
         ? "Your merchandise is ready for campus collection."
@@ -735,7 +738,7 @@ export default function OrderDetailsPage() {
                     )}
 
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {formatDate(entry.date)}
+                      {formatDate(entry.date)}{entry.actor ? " - " + entry.actor : ""}
                     </p>
                   </div>
                 </div>

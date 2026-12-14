@@ -1,5 +1,7 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
     useEffect,
+    useRef,
     useState,
 } from "react";
 
@@ -67,6 +69,10 @@ export default function StudentVerificationScreen({
     useState(0);
 
   const uid = user?.uid;
+  const lock = useRef(false);
+  useForegroundRefresh(() => {
+    if (!lock.current) refresh();
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -127,11 +133,11 @@ export default function StudentVerificationScreen({
     !error;
 
   async function handleSubmit() {
-    if (!canSubmit) return;
+    if (!canSubmit || lock.current) return;
 
     const number = studentNumber.trim();
 
-    if (!/^[0-9-]{1,50}$/.test(number)) {
+    if (number.length > 50 || !/^[0-9]+(-[0-9]+)*$/.test(number)) {
       Alert.alert(
         "Invalid student ID",
         "Enter a valid student ID number using digits and hyphens."
@@ -139,6 +145,7 @@ export default function StudentVerificationScreen({
       return;
     }
 
+    lock.current = true;
     setSubmitting(true);
     setError("");
 
@@ -163,6 +170,7 @@ export default function StudentVerificationScreen({
           : "Unable to submit verification request."
       );
     } finally {
+      lock.current = false;
       setSubmitting(false);
     }
   }

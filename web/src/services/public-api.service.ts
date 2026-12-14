@@ -1,4 +1,6 @@
 
+import { withRequestTimeout } from "./request-timeout";
+
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   "http://localhost:8080/api/v1"
@@ -22,6 +24,10 @@ export async function publicApiRequest<T>(
   endpoint: string,
   signal?: AbortSignal
 ): Promise<T> {
+  return withRequestTimeout(signal, active => fetchPublic<T>(endpoint, active));
+}
+
+async function fetchPublic<T>(endpoint: string, signal: AbortSignal): Promise<T> {
   const path = endpoint.startsWith("/")
     ? endpoint
     : `/${endpoint}`;

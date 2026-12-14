@@ -19,6 +19,7 @@ export interface VerificationRecord {
 
 export interface VerificationEligibility {
   canDeliver: boolean;
+  pickupPoint: string;
 }
 
 export interface VerificationRequest {

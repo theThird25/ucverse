@@ -78,20 +78,7 @@ public class ProductService {
                         String id,
                         ProductRequest request) {
 
-                ProductResponse existing = getProduct(id, true);
-
-                List<String> requestedSizes = request.sizes()
-                                .stream()
-                                .map(String::trim)
-                                .distinct()
-                                .toList();
-
-                if (!existing.sizes().equals(requestedSizes)) {
-
-                        throw new ResponseStatusException(
-                                        HttpStatus.CONFLICT,
-                                        "Product sizes cannot be changed through ordinary product editing.");
-                }
+                requireProduct(id);
 
                 categoryService.requireActiveCategory(
                                 request.category());
@@ -250,6 +237,12 @@ public class ProductService {
                                 .map(String::trim)
                                 .distinct()
                                 .toList();
+
+                if (sizes.size() != request.sizes().size() || sizes.stream().anyMatch(size ->
+                                size.contains(",") || size.matches("__.*__") || size.equals("constructor")
+                                || size.equals("prototype"))) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or duplicate size.");
+                }
 
                 Map<String, Object> data = new HashMap<>();
 

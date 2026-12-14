@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -30,6 +31,10 @@ export default function VerifyEmailScreen({
   const [error, setError] = useState("");
 
   const busy = sending || checking || signingOut;
+
+  useForegroundRefresh(() => {
+    if (!busy) void handleCheck();
+  });
 
   async function handleSend() {
     setSending(true);

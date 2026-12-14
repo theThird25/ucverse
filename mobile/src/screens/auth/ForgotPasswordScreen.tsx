@@ -16,15 +16,16 @@ import { Text } from "@/components/ui/text";
 import { useAuth } from "@/hooks/useAuth";
 
 interface Props {
+  accountEmail?: string;
   onBack: () => void;
 }
 
 export default function ForgotPasswordScreen({
-  onBack,
+  onBack, accountEmail,
 }: Props) {
   const { resetPassword } = useAuth();
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(accountEmail ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
@@ -73,7 +74,7 @@ export default function ForgotPasswordScreen({
         className="mb-6 self-start"
       >
         <ArrowLeft size={18} color="#142B52" />
-        <Text>Back to sign in</Text>
+        <Text>{accountEmail ? "Back to account" : "Back to sign in"}</Text>
       </Button>
 
       <View className="mb-6 items-center gap-4">
@@ -108,7 +109,7 @@ export default function ForgotPasswordScreen({
               autoCapitalize="none"
               autoCorrect={false}
               placeholder="Enter your email"
-              editable={!submitting}
+              editable={!accountEmail && !submitting}
             />
 
             {error ? (
@@ -128,7 +129,7 @@ export default function ForgotPasswordScreen({
           </>
         ) : (
           <Button onPress={onBack}>
-            <Text>Return to sign in</Text>
+            <Text>{accountEmail ? "Return to account" : "Return to sign in"}</Text>
           </Button>
         )}
       </Card>

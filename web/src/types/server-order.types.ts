@@ -60,6 +60,7 @@ export interface ServerOrderItem {
 }
 
 export interface ServerOrderHistory {
+  actor?: string;
   status: ServerOrderStatus;
   date: string;
   note: string;

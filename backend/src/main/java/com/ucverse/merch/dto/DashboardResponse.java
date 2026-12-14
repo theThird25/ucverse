@@ -16,6 +16,9 @@ public record DashboardResponse(
 
         long totalCustomers,
         long verifiedStudents,
+        long nonUcCustomers,
+        long pickupOrders,
+        long deliveryOrders,
         long pendingVerifications,
 
         long totalSalesCentavos,

@@ -133,7 +133,8 @@ public record OrderResponse(
 
                             date(map.get("date")),
 
-                            text(map.get("note"))
+                            text(map.get("note")),
+                            text(map.get("actor"))
                         )
                     );
                 }

@@ -154,7 +154,7 @@ export function useCartProducts() {
     0
   );
 
-  const hasUnavailableItems = items.some(
+  const hasUnavailableItems = items.length > 50 || items.some(
     (item) => {
       const product =
         products[item.productId];
@@ -168,7 +168,7 @@ export function useCartProducts() {
 
       return (
         !product.sizes.includes(item.size) ||
-        item.quantity > stock
+        item.quantity > Math.min(stock, 99)
       );
     }
   );

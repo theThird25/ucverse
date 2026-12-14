@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useState,
 } from "react";
@@ -14,9 +13,7 @@ import {
   Package,
 } from "lucide-react-native";
 
-import {
-  useFocusEffect,
-} from "@react-navigation/native";
+import { useIsFocused } from "@react-navigation/native";
 
 import type {
   BottomTabScreenProps,
@@ -67,40 +64,43 @@ type AccountView =
   | "NOTIFICATIONS";
 
 interface CustomerAccountProps {
-  ordersAt?: number;
+  destination: Props["route"]["params"];
+  navigation: Props["navigation"];
+  uid: string;
   onBrowse: () => void;
 }
 
 function CustomerAccount({
-  ordersAt,
+  destination, navigation, uid,
   onBrowse,
 }: CustomerAccountProps) {
   const [view, setView] =
     useState<AccountView>("ACCOUNT");
 
+  const [target, setTarget] = useState<{ id: string; at: number } | null>(null);
   useEffect(() => {
-    if (ordersAt) setView("ORDERS");
-  }, [ordersAt]);
+    if (!destination?.ordersAt) return;
+    if (destination.owner === uid && destination.orderId && /^[a-zA-Z0-9_-]{1,100}$/.test(destination.orderId)) {
+      setTarget({ id: destination.orderId, at: destination.ordersAt });
+      setView("ORDERS");
+    }
+    navigation.setParams({ ordersAt: undefined, orderId: undefined, owner: undefined });
+  }, [destination, navigation, uid]);
 
-  const {
-    unreadCount,
-    refresh,
-  } = useNotifications();
-
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-    }, [refresh])
-  );
+  const focused = useIsFocused();
+  const feed = useNotifications(focused && view !== "ORDERS");
+  const { unreadCount } = feed;
 
   function returnToAccount() {
+    setTarget(null);
     setView("ACCOUNT");
-    void refresh();
   }
 
   if (view === "ORDERS") {
     return (
       <OrdersScreen
+        key={target?.at ?? "list"}
+        initialOrderId={target?.id}
         onBack={returnToAccount}
       />
     );
@@ -109,6 +109,7 @@ function CustomerAccount({
   if (view === "NOTIFICATIONS") {
     return (
       <NotificationsScreen
+        feed={feed}
         onBack={returnToAccount}
       />
     );
@@ -212,7 +213,9 @@ export default function AccountTabScreen({
     return (
       <CustomerAccount
         key={user.uid}
-        ordersAt={route.params?.ordersAt}
+        destination={route.params}
+        navigation={navigation}
+        uid={user.uid}
         onBrowse={handleBrowse}
       />
     );

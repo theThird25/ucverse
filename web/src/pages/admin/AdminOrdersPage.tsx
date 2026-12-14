@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -86,6 +87,7 @@ function formatDate(value: string) {
 }
 
 export default function AdminOrdersPage() {
+  const queryClient = useQueryClient();
   const [orders, setOrders] =
     useState<ServerOrder[]>([]);
 
@@ -94,7 +96,14 @@ export default function AdminOrdersPage() {
   const [refresh, setRefresh] = useState(0);
 
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const status = statuses.find(value => value === params.get("status")) ?? "all";
+  function setStatus(value: string) {
+    const updated = new URLSearchParams(params);
+    if (value === "all") updated.delete("status");
+    else updated.set("status", value);
+    setParams(updated, { replace: true });
+  }
   const [customerType, setCustomerType] = useState("all");
   const [payment, setPayment] = useState("all");
 
@@ -237,6 +246,9 @@ export default function AdminOrdersPage() {
   }
 
   function updateOrder(updatedOrder: ServerOrder) {
+    if (updatedOrder.status === "CANCELLED") {
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+    }
     setOrders((previous) =>
       previous.map((order) =>
         order.id === updatedOrder.id
@@ -483,6 +495,9 @@ export default function AdminOrdersPage() {
                       >
                         {formatStatus(order.paymentStatus)}
                       </span>
+                      <span className="mt-2 block text-xs text-muted-foreground">
+                        {formatStatus(order.paymentMethod)}
+                      </span>
                     </td>
 
                     <td className="px-5 py-4">
@@ -664,9 +679,8 @@ function AdminOrderDetails({
     order.fulfillmentMethod === "PICKUP" &&
     order.paymentMethod === "CASH_ON_PICKUP" &&
     order.status === "READY_FOR_PICKUP" &&
-    ["UNPAID", "FAILED"].includes(
-      order.paymentStatus
-    );
+    order.paymentStatus === "UNPAID" &&
+    Number.isSafeInteger(order.totalCentavos) && order.totalCentavos > 0;
 
   async function updateStatus() {
     if (
@@ -958,7 +972,7 @@ function AdminOrderDetails({
                 </p>
 
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Size: {item.size} · Qty: {item.quantity}
+                  Size: {item.size} · Qty: {item.quantity} ? {formatPrice(item.unitPriceCentavos)} each
                 </p>
               </div>
 
@@ -1205,7 +1219,7 @@ function AdminOrderDetails({
                   </p>
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatDate(entry.date)}
+                    {formatDate(entry.date)}{entry.actor ? " - " + entry.actor : ""}
                   </p>
                 </div>
               </div>

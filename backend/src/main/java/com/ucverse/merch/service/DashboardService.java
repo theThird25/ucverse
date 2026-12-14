@@ -20,17 +20,13 @@ public class DashboardService {
 
     private final ReportRepository repository;
 
-    private DashboardResponse cachedDashboard;
-
-    private Instant cacheExpiresAt = Instant.EPOCH;
-
     public DashboardService(
             ReportRepository repository) {
 
         this.repository = repository;
     }
 
-    public synchronized DashboardResponse getDashboard(
+    public DashboardResponse getDashboard(
             AuthPrincipal principal) {
 
         if (principal == null ||
@@ -39,12 +35,6 @@ public class DashboardService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Administrator access is required.");
-        }
-
-        if (cachedDashboard != null &&
-                Instant.now().isBefore(cacheExpiresAt)) {
-
-            return cachedDashboard;
         }
 
         List<DocumentSnapshot> products = repository.getProducts();
@@ -110,6 +100,8 @@ public class DashboardService {
         long pendingOrders = 0;
 
         long completedOrders = 0;
+        long pickupOrders = 0;
+        long deliveryOrders = 0;
 
         long cancelledOrders = 0;
 
@@ -122,6 +114,10 @@ public class DashboardService {
         for (DocumentSnapshot order : orders) {
 
             String status = text(order.get("status"));
+            switch (text(order.get("fulfillmentMethod"))) {
+                case "PICKUP" -> pickupOrders++;
+                case "DELIVERY" -> deliveryOrders++;
+            }
 
             switch (status) {
 
@@ -206,7 +202,7 @@ public class DashboardService {
                 Comparator.comparingLong(
                         DashboardResponse.InventoryAlert::stock));
 
-        cachedDashboard = new DashboardResponse(
+        return new DashboardResponse(
 
                 products.size(),
 
@@ -227,6 +223,9 @@ public class DashboardService {
                 customers.size(),
 
                 verifiedStudents,
+                customers.stream().filter(c -> "NON_UC".equals(c.getString("customerType"))).count(),
+                pickupOrders,
+                deliveryOrders,
 
                 pendingVerifications,
 
@@ -246,9 +245,7 @@ public class DashboardService {
 
                 Instant.now().toString());
 
-        cacheExpiresAt = Instant.now().plusSeconds(30);
 
-        return cachedDashboard;
     }
 
     private long number(Object value) {

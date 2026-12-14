@@ -78,6 +78,9 @@ export default function StockAdjustmentForm({
     event.preventDefault();
 
     if (!valid || submitting) return;
+    if (nextStock < currentStock && !window.confirm(
+      "Reduce " + product.productName + " (" + size + ") from " + currentStock + " to " + nextStock + " units?"
+    )) return;
 
     try {
 

@@ -1,6 +1,5 @@
-import {
-    cartService,
-} from "@/services/cart.service";
+import { auth } from "@/lib/firebase";
+import { productService } from "@/services/product.service";
 
 import {
     orderService,
@@ -35,6 +34,8 @@ export const checkoutService = {
       );
     }
 
+    if (items.length > 50) throw new Error("Checkout supports at most 50 distinct bag lines.");
+
     for (const item of items) {
       if (
         !item.productId ||
@@ -48,84 +49,36 @@ export const checkoutService = {
       }
     }
 
-    let serverCart =
-      await cartService.getCart();
-
-    const localKeys = new Set(
-      items.map((item) =>
-        itemKey(
-          item.productId,
-          item.size
-        )
-      )
-    );
-
-    const extraItems = serverCart.items.filter(
-      (item) =>
-        !localKeys.has(
-          itemKey(
-            item.productId,
-            item.size
-          )
-        )
-    );
-
-    if (extraItems.length > 0) {
-      throw new Error(
-        "Your account has other saved cart items. Resolve the existing server cart before continuing."
-      );
-    }
-
-    for (const item of items) {
-      const existing = serverCart.items.find(
-        (entry) =>
-          entry.productId === item.productId &&
-          entry.size === item.size
-      );
-
-      if (!existing) {
-        serverCart =
-          await cartService.addItem(item);
-      } else if (
-        existing.quantity !== item.quantity
-      ) {
-        serverCart =
-          await cartService.updateQuantity(item);
+    const user = auth.currentUser;
+    if (!user) throw new Error("Sign in before checkout.");
+    const catalog = await productService.getProducts();
+    if (auth.currentUser !== user) throw new Error("Account changed. Review your bag.");
+    const products = new Map(catalog.map(product => [product.id, product]));
+    const seen = new Set<string>();
+    const lines = items.map(item => {
+      const key = itemKey(item.productId, item.size);
+      const product = products.get(item.productId);
+      const stock = product?.stockBySize[item.size] ?? 0;
+      if (!product || !product.sizes.includes(item.size) || !Number.isSafeInteger(stock)
+          || stock < item.quantity || item.quantity > 99 || seen.has(key)
+          || !Number.isSafeInteger(product.priceCentavos) || product.priceCentavos <= 0) {
+        throw new Error("Your bag contains unavailable items or invalid quantities. Review your bag.");
       }
-    }
-
-    serverCart = await cartService.getCart();
-
-    const matches =
-      serverCart.items.length === items.length &&
-      items.every((item) =>
-        serverCart.items.some(
-          (entry) =>
-            entry.productId === item.productId &&
-            entry.size === item.size &&
-            entry.quantity === item.quantity
-        )
-      );
-
-    if (!matches) {
-      throw new Error(
-        "Your cart changed during checkout. Please try again."
-      );
-    }
-
-    if (
-      !serverCart.canCheckout ||
-      serverCart.items.some(
-        (item) => !item.available
-      )
-    ) {
-      throw new Error(
-        serverCart.warnings?.join("\n") ||
-        "Some products are no longer available."
-      );
-    }
-
-    return serverCart;
+      seen.add(key);
+      const lineTotalCentavos = product.priceCentavos * item.quantity;
+      return {
+        ...item, productName: product.name, image: product.image, availableStock: stock,
+        unitPriceCentavos: product.priceCentavos, unitPrice: product.priceCentavos / 100,
+        lineTotalCentavos, lineTotal: lineTotalCentavos / 100,
+        available: true, unavailableReason: null,
+      };
+    });
+    const subtotalCentavos = lines.reduce((total, line) => total + line.lineTotalCentavos, 0);
+    return {
+      customerId: user.uid, items: lines, subtotalCentavos, subtotal: subtotalCentavos / 100,
+      itemCount: lines.reduce((total, line) => total + line.quantity, 0),
+      canCheckout: true, warnings: [],
+    };
   },
 
   async placeOrder(

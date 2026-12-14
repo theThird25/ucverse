@@ -177,6 +177,49 @@ export function AuthProvider({
     };
   }, []);
 
+  useEffect(() => {
+    if (user?.role !== "ADMIN" || !user.uid) return;
+    const key = "ucverse-admin-activity:" + user.uid;
+    const timeout = 30 * 60 * 1000;
+    let last = Date.now();
+    try {
+      const previous = Number(localStorage.getItem(key));
+      if (previous > 0 && previous <= last) last = previous;
+      else localStorage.setItem(key, String(last));
+    } catch { /* Use the in-memory timestamp. */ }
+    let signingOut = false;
+    function check(activity = false) {
+      if (signingOut || auth.currentUser?.uid !== user?.uid) return;
+      const now = Date.now();
+      try {
+        const saved = Number(localStorage.getItem(key));
+        if (saved > last && saved <= now) last = saved;
+      } catch { /* Fall back to this tab's timer. */ }
+      if (now - last >= timeout) {
+        signingOut = true;
+        void authService.logout().catch(() => {
+          signingOut = false;
+          setError("Session expired. Please sign out.");
+        });
+      } else if (activity) {
+        last = now;
+        try { localStorage.setItem(key, String(now)); } catch { /* Storage unavailable. */ }
+      }
+    }
+    check();
+    const active = () => check(true);
+    const checkTime = () => check();
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"];
+    events.forEach(event => window.addEventListener(event, active, true));
+    document.addEventListener("visibilitychange", checkTime);
+    const timer = window.setInterval(checkTime, 1000);
+    return () => {
+      window.clearInterval(timer);
+      events.forEach(event => window.removeEventListener(event, active, true));
+      document.removeEventListener("visibilitychange", checkTime);
+    };
+  }, [user?.uid, user?.role]);
+
   async function refreshUser(): Promise<void> {
     setError(null);
 

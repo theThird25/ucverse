@@ -1,4 +1,9 @@
+import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
+import { useRef, useState } from "react";
+import { orderService } from "@/services/order.service";
+import { formatOrderStatus } from "@/utils/order-lifecycle";
 import {
+    RefreshControl,
     ScrollView,
     View,
 } from "react-native";
@@ -25,21 +30,44 @@ import type {
 
 interface Props {
   order: ServerOrder;
+  onUpdated: (latest: ServerOrder) => void;
   onContinueShopping: () => void;
   onViewOrders: () => void;
 }
 
 export default function OrderConfirmationScreen({
-  order,
+  order, onUpdated,
   onContinueShopping,
   onViewOrders,
 }: Props) {
+  const busy = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  async function refresh() {
+    if (busy.current) return;
+    busy.current = true;
+    setRefreshing(true);
+    try {
+      const latest = await orderService.getOrder(order.id);
+      if (latest.customerId !== order.customerId || latest.id !== order.id) throw new Error("Order not found.");
+      onUpdated(latest);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to refresh order.");
+    } finally {
+      busy.current = false;
+      setRefreshing(false);
+    }
+  }
+  useForegroundRefresh(refresh);
+
   const onlinePending =
     order.paymentMethod === "ONLINE_PAYMENT" &&
     order.paymentStatus !== "PAID";
 
   return (
     <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
       className="flex-1 bg-background"
       contentContainerStyle={{
         padding: 16,
@@ -47,6 +75,7 @@ export default function OrderConfirmationScreen({
       }}
     >
 
+      {error && <Button variant="outline" onPress={refresh}><Text>{error} Retry</Text></Button>}
       <View className="items-center gap-3 py-8">
 
         <View className="rounded-full bg-green-100 p-6">
@@ -82,7 +111,10 @@ export default function OrderConfirmationScreen({
         </Text>
 
         <Text className="text-center text-sm text-muted-foreground">
-          Keep this reference for pickup. Check My Orders for updates. We do not send order emails.
+          Keep your order number. Check My Orders for updates. We do not send order emails.
+          {order.fulfillmentMethod === "PICKUP" && order.customerType === "NON_UC" &&
+            !["COMPLETED", "CANCELLED"].includes(order.status) &&
+            " Bring a valid ID and your order number to pickup."}
         </Text>
 
       </Card>
@@ -109,7 +141,7 @@ export default function OrderConfirmationScreen({
         <Text>{order.paymentMethod === "CASH_ON_PICKUP" ? "Cash on pickup" : "Simulated online payment"}</Text>
 
         <Text>
-          Order status: {order.status.replace(/_/g, " ")}
+          Order status: {formatOrderStatus(order.status)}
         </Text>
 
         <Text>
@@ -198,7 +230,9 @@ export default function OrderConfirmationScreen({
 
         <Text className="leading-6 text-muted-foreground">
           {order.status === "CANCELLED" ? "Fulfillment cancelled." : order.fulfillmentMethod === "PICKUP"
-            ? "Wait until your order is marked ready for pickup before collecting your merchandise. Present your order reference at the designated UC pickup location."
+            ? order.status === "COMPLETED" ? "Pickup complete."
+              : order.status === "READY_FOR_PICKUP" ? "Present your order reference at pickup."
+              : "Wait until your order is marked ready for pickup before collecting your merchandise."
             : order.deliveryAddress}
         </Text>
 
@@ -213,7 +247,8 @@ export default function OrderConfirmationScreen({
         </Text>
 
         <Text className="text-muted-foreground">
-          {order.status === "CANCELLED" ? "This order was cancelled." : onlinePending
+          {order.status === "CANCELLED" ? "This order was cancelled." : order.paymentStatus === "PAID"
+            ? "Your payment has been recorded." : onlinePending
             ? "Your online payment is still pending. The order is saved but has not been paid."
             : order.paymentMethod === "CASH_ON_PICKUP"
               ? "Pay for your merchandise when collecting your order."
@@ -226,7 +261,7 @@ export default function OrderConfirmationScreen({
         className="mt-6"
         onPress={onViewOrders}
       >
-        <Text>View my orders</Text>
+        <Text>View order in My Orders</Text>
       </Button>
 
       <Button

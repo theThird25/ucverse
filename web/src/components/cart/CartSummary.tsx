@@ -9,12 +9,15 @@ import {
   Truck,
 } from "lucide-react";
 
+import { useAuth } from "@/hooks/useAuth";
+import { checkoutKey } from "@/services/checkout.service";
 import { useCart } from "@/hooks/useCart";
 import { useStoreProducts } from "@/hooks/useStoreProducts";
 import { formatStorePrice } from "@/lib/product-adapter";
 
 export default function CartSummary() {
   const {
+    items,
     cartCount,
     subtotal,
     loading,
@@ -29,6 +32,18 @@ export default function CartSummary() {
 
   const checking =
     loading || refreshing;
+
+  const { user } = useAuth();
+  // A lost response can leave the last purchased unit unavailable.
+  // Checkout resolves the saved ID before displaying the submission form.
+  let canRecover = false;
+  if (hasUnavailableItems && user?.role === "CUSTOMER" && user.emailVerified) {
+    try {
+      canRecover = Boolean(localStorage.getItem(checkoutKey(user.uid, items)));
+    } catch {
+      // Storage is blocked. Keep normal availability checks in force.
+    }
+  }
 
   const canCheckout =
     cartCount > 0 &&
@@ -155,12 +170,12 @@ export default function CartSummary() {
           Refresh availability
         </button>
 
-        {canCheckout ? (
+        {canCheckout || canRecover ? (
           <Link
             to="/checkout"
             className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-lg bg-black px-4 text-sm font-semibold text-white transition-colors hover:bg-neutral-800"
           >
-            Proceed to checkout
+            {canRecover ? "Check interrupted checkout" : "Proceed to checkout"}
             <ArrowRight size={18} />
           </Link>
         ) : (

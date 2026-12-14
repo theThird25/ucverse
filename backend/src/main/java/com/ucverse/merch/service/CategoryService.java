@@ -53,8 +53,8 @@ public class CategoryService {
 
         validateId(id);
 
-        DocumentSnapshot existing =
-                repository.findById(id);
+        // Legacy PUT callers omit create and retain upsert semantics.
+        boolean create = request.create() != null ? request.create() : !repository.findById(id).exists();
 
         Map<String, Object> data = new HashMap<>();
 
@@ -72,7 +72,7 @@ public class CategoryService {
                 FieldValue.serverTimestamp()
         );
 
-        if (!existing.exists()) {
+        if (create) {
 
             data.put("isActive", true);
 
@@ -82,7 +82,7 @@ public class CategoryService {
             );
         }
 
-        repository.save(id, data);
+        repository.save(id, data, create);
 
         return CategoryResponse.from(
                 repository.findById(id)

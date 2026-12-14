@@ -183,14 +183,6 @@ public class PaymentRepository {
                                 idempotencyReference
                             ).get();
 
-                    if (existing.exists()) {
-
-                        return existingPaymentId(
-                            existing,
-                            fingerprint
-                        );
-                    }
-
                     DocumentSnapshot order =
                             transaction.get(
                                 orderReference
@@ -210,19 +202,13 @@ public class PaymentRepository {
                     String paymentMethod =
                             order.getString("paymentMethod");
 
+                    if (simulated && (principal.admin() || !principal.uid().equals(customerId))) {
+                        throw notFound("Order not found.");
+                    }
+                    if (!simulated && !principal.admin()) throw forbidden("Administrator access required.");
+                    if (existing.exists()) return existingPaymentId(existing, fingerprint);
+
                     if (simulated) {
-
-                        if (principal.admin()
-
-                            || !principal.uid().equals(
-                                customerId
-                            )) {
-
-                            throw notFound(
-                                "Order not found."
-                            );
-                        }
-
                         if (!"ONLINE_PAYMENT".equals(
                                 paymentMethod
                             )) {
@@ -247,13 +233,6 @@ public class PaymentRepository {
                         }
 
                     } else {
-
-                        if (!principal.admin()) {
-
-                            throw forbidden(
-                                "Administrator access required."
-                            );
-                        }
 
                         if (!"CASH_ON_PICKUP".equals(
                                 paymentMethod
@@ -280,26 +259,7 @@ public class PaymentRepository {
                         }
                     }
 
-                    if (!"UNPAID".equals(paymentStatus)
-
-                        && !"FAILED".equals(paymentStatus)) {
-
-                        throw conflict(
-                            "Order payment has already been processed."
-                        );
-                    }
-
-                    long amount =
-                            number(
-                                order.get("totalCentavos")
-                            );
-
-                    if (amount <= 0) {
-
-                        throw conflict(
-                            "Invalid order amount."
-                        );
-                    }
+                    long amount = payableAmount(simulated, paymentStatus, order.get("totalCentavos"));
 
                     Timestamp now = Timestamp.now();
 
@@ -435,7 +395,11 @@ public class PaymentRepository {
                 }
             ).get();
 
-            return getPayment(paymentId);
+            PaymentResponse result = getPayment(paymentId);
+            if (!orderId.equals(result.orderId()) || (simulated && !principal.uid().equals(result.customerId()))) {
+                throw notFound("Payment not found.");
+            }
+            return result;
 
         } catch (InterruptedException exception) {
 
@@ -451,7 +415,7 @@ public class PaymentRepository {
 
     // Retrieve a single payment.
 
-    public PaymentResponse getPayment(
+    private PaymentResponse getPayment(
             String paymentId
     ) {
 
@@ -594,7 +558,7 @@ public class PaymentRepository {
         }
     }
 
-    private String existingPaymentId(
+    static String existingPaymentId(
 
             DocumentSnapshot existing,
 
@@ -614,7 +578,7 @@ public class PaymentRepository {
         String id =
                 existing.getString("paymentId");
 
-        if (id == null || id.isBlank()) {
+        if (id == null || !id.matches("[a-zA-Z0-9_-]{1,100}")) {
 
             throw conflict(
                 "Invalid payment request record."
@@ -645,16 +609,18 @@ public class PaymentRepository {
             : value.toString();
     }
 
-    private long number(Object value) {
-
-        return value instanceof Number number
-
-            ? number.longValue()
-
-            : 0L;
+    static long payableAmount(boolean simulated, String paymentStatus, Object value) {
+        if (!"UNPAID".equals(paymentStatus) && !(simulated && "FAILED".equals(paymentStatus))) {
+            throw conflict("Order payment is not eligible.");
+        }
+        // Firestore integer fields are Long. Never truncate a floating-point amount.
+        if (!(value instanceof Long amount) || amount <= 0) {
+            throw conflict("Invalid order amount.");
+        }
+        return amount;
     }
 
-    private ResponseStatusException conflict(
+    private static ResponseStatusException conflict(
             String message
     ) {
 

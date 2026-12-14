@@ -199,7 +199,7 @@ public class FulfillmentRepository {
                     historyEntry(
                         "READY_FOR_PICKUP",
                         "Order scheduled for campus pickup.",
-                        now
+                        principal.uid(), now
                     )
                 );
 
@@ -361,7 +361,7 @@ public class FulfillmentRepository {
                     historyEntry(
                         "OUT_FOR_DELIVERY",
                         "Order dispatched for delivery.",
-                        now
+                        principal.uid(), now
                     )
                 );
 
@@ -691,6 +691,7 @@ public class FulfillmentRepository {
 
         String status,
         String note,
+        String performedBy,
         Timestamp timestamp
 
     ) {
@@ -703,6 +704,8 @@ public class FulfillmentRepository {
 
                 "date", timestamp,
 
+                "actor", "Administrator",
+                "performedBy", performedBy,
                 "note", note
             )
         );
