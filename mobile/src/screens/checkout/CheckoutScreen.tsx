@@ -1,3 +1,5 @@
+import { normalizeMobile, validMobile } from "../../../../shared/src/merchandise";
+import ProductImage from "@/components/ProductImage";
 import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
     useEffect,
@@ -311,10 +313,8 @@ export default function CheckoutScreen({
       return "Enter a valid full name.";
     }
 
-    if (
-      !/^(\+63|0)9[0-9]{9}$/.test(contactNumber.replace(/[()\s-]/g, ""))
-    ) {
-      return "Enter a Philippine mobile number starting with 09 or +639.";
+    if (!validMobile(contactNumber)) {
+      return "Enter a mobile number as 09XX XXX XXXX or +63 9XX XXX XXXX.";
     }
 
     if (fulfillmentMethod === "DELIVERY") {
@@ -385,7 +385,7 @@ export default function CheckoutScreen({
 
         fullName: fullName.trim(),
 
-        contactNumber: contactNumber.replace(/[()\s-]/g, ""),
+        contactNumber: normalizeMobile(contactNumber),
 
         deliveryAddress:
           fulfillmentMethod === "DELIVERY"
@@ -574,6 +574,8 @@ export default function CheckoutScreen({
     );
   }
 
+  const outstanding = pendingRequest.current ? "" : validateCheckout();
+
   return (
     <ScrollView
       className="flex-1 bg-background"
@@ -717,6 +719,9 @@ export default function CheckoutScreen({
               ])}
               className="flex-row gap-3"
             >
+              <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                <ProductImage productId={item.productId} image={item.image} name={item.productName} />
+              </View>
 
               <View className="flex-1">
 
@@ -814,12 +819,14 @@ export default function CheckoutScreen({
         </Text>
       )}
 
+      {!submitting && !!outstanding && (
+        <Text accessibilityLiveRegion="polite" className="mt-3 text-sm text-muted-foreground">
+          {outstanding}
+        </Text>
+      )}
       <Button
         className="mt-5"
-        disabled={
-          submitting ||
-          (!acceptedTerms && !pendingRequest.current)
-        }
+        disabled={submitting || !!outstanding}
         onPress={handlePlaceOrder}
       >
 

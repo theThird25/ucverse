@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 import {
   useEffect,
   useMemo,
@@ -581,7 +582,8 @@ export default function AdminProductsPage() {
 
                       <div className="flex items-center gap-3">
 
-                        <img
+                        <ProductImage
+                          productId={product.id}
                           src={product.image}
                           alt={product.name}
                           className="size-14 shrink-0 rounded-lg bg-secondary object-contain"

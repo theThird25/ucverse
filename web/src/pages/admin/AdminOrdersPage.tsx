@@ -1,3 +1,5 @@
+import { formatPrice, formatDate } from "@/lib/order-format";
+import ProductImage from "@/components/ui/product-image";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
@@ -50,13 +52,6 @@ const PAGE_SIZE = 10;
 
 const statuses = ORDER_STATUSES;
 
-function formatPrice(centavos: number) {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-  }).format(centavos / 100);
-}
-
 function formatStatus(status: string) {
   if (
     ORDER_STATUSES.includes(
@@ -76,14 +71,6 @@ function formatStatus(status: string) {
     .replace(/\b\w/g, (letter) =>
       letter.toUpperCase()
     );
-}
-
-function formatDate(value: string) {
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString("en-PH");
 }
 
 export default function AdminOrdersPage() {
@@ -962,15 +949,12 @@ function AdminOrderDetails({
               className="flex items-center gap-3 py-4"
             >
               <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-secondary">
-                {item.image ? (
-                  <img
+                <ProductImage
+                    productId={item.productId}
                     src={item.image}
                     alt={item.productName}
                     className="size-full object-contain"
                   />
-                ) : (
-                  <Package className="size-6" />
-                )}
               </div>
 
               <div className="min-w-0 flex-1">
@@ -979,7 +963,7 @@ function AdminOrderDetails({
                 </p>
 
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Size: {item.size} · Qty: {item.quantity} ? {formatPrice(item.unitPriceCentavos)} each
+                  Size: {item.size} · Qty: {item.quantity} · {formatPrice(item.unitPriceCentavos)} each
                 </p>
               </div>
 
@@ -1037,6 +1021,8 @@ function AdminOrderDetails({
           {order.paymentProcessor === "PAYMONGO_TEST" && (
             <button type="button" className="ml-4 text-sm underline" disabled={saving}
               onClick={async () => {
+                if (savingRef.current) return;
+                savingRef.current = true;
                 setSaving(true);
                 setError("");
                 setNotice("");
@@ -1047,10 +1033,13 @@ function AdminOrderDetails({
                   setSessionId("");
                   onUpdated(await orderService.getAdminOrder(order.id));
                   reloadPayments();
-                  setNotice("PayMongo test status - " + result.status);
+                  setNotice(result.status === "PENDING" || result.status === "DECLINED"
+                    ? "Original session verified. The buyer can resume checkout before the deadline."
+                    : "PayMongo test status - " + result.status);
                 } catch {
                   setError("No verifiable hosted session. Check the test dashboard.");
                 } finally {
+                  savingRef.current = false;
                   setSaving(false);
                 }
               }}>

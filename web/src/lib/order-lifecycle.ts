@@ -1,3 +1,5 @@
+import { normalizeOrderStatus } from "../../../shared/src/order-lifecycle";
+export { normalizeOrderStatus, canContinuePayment, getOrderTrackingSteps, getCurrentTrackingStep } from "../../../shared/src/order-lifecycle";
 import type {
   ServerOrder,
   ServerOrderStatus,
@@ -12,20 +14,6 @@ export const ORDER_STATUSES: ServerOrderStatus[] = [
   "COMPLETED",
   "CANCELLED",
 ];
-
-export function normalizeOrderStatus(
-  status: ServerOrderStatus
-): ServerOrderStatus {
-  if (status === "PROCESSING") {
-    return "PREPARING";
-  }
-
-  if (status === "OUT_FOR_DELIVERY") {
-    return "SHIPPED";
-  }
-
-  return status;
-}
 
 export function formatOrderStatus(
   status: ServerOrderStatus
@@ -61,18 +49,6 @@ export function canCancelOrder(
     ["PENDING", "CONFIRMED"].includes(
       order.status
     ) &&
-    ["UNPAID", "FAILED"].includes(
-      order.paymentStatus
-    )
-  );
-}
-
-export function canContinuePayment(
-  order: ServerOrder
-): boolean {
-  return (
-    order.status === "PENDING" &&
-    order.paymentMethod === "ONLINE_PAYMENT" &&
     ["UNPAID", "FAILED"].includes(
       order.paymentStatus
     )
@@ -140,28 +116,4 @@ export function getNextOrderStatuses(
   }
 
   return next;
-}
-
-export function getOrderTrackingSteps(
-  order: ServerOrder
-): ServerOrderStatus[] {
-  return [
-    "PENDING",
-    "CONFIRMED",
-    "PREPARING",
-
-    order.fulfillmentMethod === "PICKUP"
-      ? "READY_FOR_PICKUP"
-      : "SHIPPED",
-
-    "COMPLETED",
-  ];
-}
-
-export function getCurrentTrackingStep(
-  order: ServerOrder
-): number {
-  return getOrderTrackingSteps(order).indexOf(
-    normalizeOrderStatus(order.status)
-  );
 }

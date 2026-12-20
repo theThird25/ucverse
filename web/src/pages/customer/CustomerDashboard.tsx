@@ -592,7 +592,7 @@ export default function CustomerDashboard() {
 
                       <p className="text-xs text-muted-foreground">
 
-                        Items
+                        {itemCount === 1 ? "Item" : "Items"}
 
                       </p>
 

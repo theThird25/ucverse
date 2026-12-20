@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ProductImage";
 import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import { useRef, useState } from "react";
 import { orderService } from "@/services/order.service";
@@ -158,6 +159,9 @@ export default function OrderConfirmationScreen({
             ])}
             className="flex-row gap-3"
           >
+              <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                <ProductImage productId={item.productId} image={item.image} name={item.productName} />
+              </View>
 
             <View className="flex-1">
 

@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 
 import { ArrowUpRight, Tags } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -114,7 +115,7 @@ export default function CategorySection() {
               >
                 <div className="flex aspect-[5/4] items-center justify-center overflow-hidden">
                   {categoryImages[category.id] ? (
-                    <img
+                    <ProductImage
                       src={categoryImages[category.id]}
                       alt={category.name}
                       loading="lazy"

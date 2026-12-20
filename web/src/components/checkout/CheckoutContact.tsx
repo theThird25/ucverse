@@ -1,3 +1,4 @@
+import { validMobile } from "../../../../shared/src/merchandise";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -100,6 +101,8 @@ export default function CheckoutContact({
         <Input
           id="checkoutPhone"
           type="tel"
+          aria-describedby="checkout-phone-help"
+          aria-invalid={!!contact.contactNumber && !validMobile(contact.contactNumber)}
           required
           autoComplete="tel"
           placeholder="09XX XXX XXXX"
@@ -113,8 +116,10 @@ export default function CheckoutContact({
           className="h-14 rounded-lg px-4"
         />
 
-        <p className="text-xs text-muted-foreground">
-          Enter a valid Philippine mobile number.
+        <p id="checkout-phone-help" className="text-xs text-muted-foreground">
+          {contact.contactNumber && !validMobile(contact.contactNumber)
+            ? "Check the number. Use 09 followed by 9 digits, or +639 followed by 9 digits."
+            : "Philippine mobile number. Spaces and hyphens are accepted."}
         </p>
 
       </div>

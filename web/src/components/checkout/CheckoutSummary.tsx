@@ -1,3 +1,5 @@
+import { itemLabel } from "../../../../shared/src/merchandise";
+import ProductImage from "@/components/ui/product-image";
 
 import {
   ArrowRight,
@@ -16,13 +18,13 @@ import type {
 interface CheckoutSummaryProps {
   fulfillmentMethod: FulfillmentMethod;
   submitting: boolean;
-  canSubmit: boolean;
+  requirements: string[];
 }
 
 export default function CheckoutSummary({
   fulfillmentMethod,
   submitting,
-  canSubmit,
+  requirements,
 }: CheckoutSummaryProps) {
   const {
     items,
@@ -30,7 +32,6 @@ export default function CheckoutSummary({
     cartCount,
     getProduct,
     loading,
-    hasUnavailableItems,
   } = useCart();
 
   return (
@@ -47,7 +48,7 @@ export default function CheckoutSummary({
 
         <div className="mt-3 flex items-center justify-between">
           <p className="text-xs text-muted-foreground">
-            {cartCount} items
+            {itemLabel(cartCount)}
           </p>
 
           <Link
@@ -81,10 +82,11 @@ export default function CheckoutSummary({
                 className="flex items-start gap-4 py-5"
               >
                 <div className="relative shrink-0">
-                  <img
+                  <ProductImage
+                    productId={product.id}
                     src={product.image}
                     alt={product.name}
-                    className="h-24 w-20 rounded-lg bg-secondary object-cover"
+                    className="h-24 w-20 rounded-lg bg-secondary object-contain"
                   />
 
                   <span className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">
@@ -161,22 +163,18 @@ export default function CheckoutSummary({
           </div>
         </div>
 
-        {hasUnavailableItems && (
-          <p className="mt-5 rounded-lg bg-red-50 p-3 text-xs text-red-700">
-            Please check your shopping bag.
-            Some products may be unavailable.
-          </p>
-        )}
+        <div id="checkout-requirements" aria-live="polite">
+          {!submitting && requirements.length > 0 && (
+            <ul className="mt-5 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
+              {requirements.map(reason => <li key={reason}>{reason}</li>)}
+            </ul>
+          )}
+        </div>
 
         <button
           type="submit"
-          disabled={
-            !canSubmit ||
-            submitting ||
-            loading ||
-            hasUnavailableItems ||
-            cartCount === 0
-          }
+          aria-describedby="checkout-requirements"
+          disabled={submitting || requirements.length > 0}
           className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-lg bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {submitting ? (

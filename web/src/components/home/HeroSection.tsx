@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -66,7 +67,7 @@ export default function HeroSection() {
                 : "aspect-[3/4]"
             }`}
           >
-            <img
+            <ProductImage
               src={product.image}
               alt={product.name}
               className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none sm:p-6"

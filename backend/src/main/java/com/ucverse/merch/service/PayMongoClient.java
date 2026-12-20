@@ -1,6 +1,9 @@
 package com.ucverse.merch.service;
 
 import java.net.URI;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
+import static com.ucverse.merch.service.HostedDiagnostics.failure;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
@@ -52,8 +55,11 @@ public class PayMongoClient {
         if (mode != Mode.PAYMONGO_TEST) throw new ResponseStatusException(HttpStatus.CONFLICT, "Hosted checkout disabled.");
     }
 
-    public record Session(String id, String url, String paidId, String channel) {
-        public Session(String id, String url, String paidId) { this(id, url, paidId, "CARD"); }
+    public record Session(String id, String url, String paidId, String channel, String status, int httpStatus) {
+        Session(String id, String url, String paidId, String channel, String status) {
+            this(id, url, paidId, channel, status, 0);
+        }
+        public Session(String id, String url, String paidId) { this(id, url, paidId, "CARD", paidId == null ? "PENDING" : "PAID"); }
         @Override public String toString() { return "PayMongo session [redacted]"; }
     }
 
@@ -68,6 +74,9 @@ public class PayMongoClient {
 
     private Session request(String session, String reference, long amount, String attemptId, boolean recovering) {
         requireEnabled();
+        int status = 0;
+        boolean sent = false;
+        String stage = session == null ? "CREATE" : recovering ? "RECOVER" : "RETRIEVE";
         try {
             if (session != null && !session.matches("cs_[A-Za-z0-9]+")) throw invalid();
             var request = HttpRequest.newBuilder(URI.create("https://api.paymongo.com/" +
@@ -83,18 +92,49 @@ public class PayMongoClient {
                                 "quantity", 1, "name", "UCverse merchandise")));
                 request.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("data", Map.of("attributes", attrs)))));
             }
-            var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 != 2) throw invalid();
-            var data = json.readTree(response.body()).path("data");
+            var outgoing = request.build();
+            sent = true;
+            var response = http.send(outgoing, HttpResponse.BodyHandlers.ofString());
+            status = response.statusCode();
+            var body = json.readTree(response.body());
+            if (status / 100 != 2) throw HostedDiagnostics.response(status, body);
+            if (body.has("errors")) throw failure("CONFLICTING_RESPONSE", false, status);
+            var data = body.path("data");
             var metadata = data.path("attributes").path("metadata").path("ucverse_attempt");
-            if ((recovering || !metadata.isMissingNode()) && !attemptId.equals(metadata.asString(""))) throw invalid();
-            return parse(data, session, reference, amount, methods);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw invalid();
+            if ((recovering || !metadata.isMissingNode()) && !attemptId.equals(metadata.asString("")))
+                throw failure("ATTEMPT_MISMATCH", false, status);
+            var result = parse(data, session, reference, amount, methods);
+            if (recovering && result.paidId() == null) validateResume(data.path("attributes"), amount);
+            HostedDiagnostics.record(reference, stage, result.status(), "MAPPED", session == null, status,
+                    session != null && !recovering, "-", "-");
+            return new Session(result.id(), result.url(), result.paidId(), result.channel(), result.status(), status);
         } catch (Exception ex) {
-            throw invalid();
+            HostedDiagnostics.Failure issue;
+            if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
+            if (ex instanceof HostedDiagnostics.Failure known) issue = known;
+            else if (ex instanceof ConnectException || ex instanceof UnknownHostException || ex instanceof HttpConnectTimeoutException)
+                issue = failure("CONNECTION", true, 0);
+            else if (ex instanceof HttpTimeoutException) issue = failure("TIMEOUT", false, 0);
+            else if (!sent) issue = failure("INVALID_REQUEST", true, 0);
+            else issue = failure(status == 0 ? "TRANSPORT_UNCERTAIN" : status / 100 == 2
+                    ? "INVALID_RESPONSE" : "HTTP_UNCERTAIN", false, status);
+            HostedDiagnostics.record(reference, stage, issue.rejected && session == null ? "REJECTED" : "VERIFYING",
+                    issue.classification, sent && session == null, status, session != null && !recovering, issue.code, issue.field);
+            throw issue;
         }
+    }
+
+    private void validateResume(JsonNode attrs, long amount) {
+        var lines = attrs.path("line_items");
+        var line = lines.path(0);
+        var types = attrs.path("payment_method_types");
+        if (!"active".equals(attrs.path("status").asString("")) || attrs.path("checkout_url").asString("").isEmpty()
+                || !lines.isArray() || lines.size() != 1 || !"PHP".equals(line.path("currency").asString(""))
+                || !line.path("amount").isIntegralNumber() || !line.path("amount").canConvertToLong()
+                || line.path("amount").asLong() != amount || !line.path("quantity").isIntegralNumber()
+                || !line.path("quantity").canConvertToLong() || line.path("quantity").asLong() != 1
+                || !types.isArray() || types.isEmpty()) throw invalid();
+        for (var type : types) if (!methods.contains(type.asString(""))) throw invalid();
     }
 
     static Session parse(JsonNode data, String expected, String reference, long amount, List<String> allowed) {
@@ -103,16 +143,25 @@ public class PayMongoClient {
         String url = a.path("checkout_url").asString("");
         if (!"checkout_session".equals(data.path("type").asString("")) || !id.matches("cs_[A-Za-z0-9]+") || (expected != null && !expected.equals(id))
                 || !a.path("livemode").isBoolean() || a.path("livemode").asBoolean()
-                || !reference.equals(a.path("reference_number").asString(""))
+                || ((expected != null || a.has("reference_number")) && !reference.equals(a.path("reference_number").asString("")))
                 || (!url.isEmpty() && !url.matches("https://checkout[.]paymongo[.]com/[A-Za-z0-9_-]+(?:#[A-Za-z0-9_=-]+)?")))
             throw invalid();
+        // V2 create is a navigation receipt. It does not promise reference, metadata or payments.
+        if (expected == null) {
+            if (url.isEmpty()) throw invalid();
+            return new Session(id, url, null, null, "PENDING");
+        }
         String paid = null;
+        boolean declined = false;
+        boolean processing = false;
         String channel = null;
-        if (expected != null && !a.path("payments").isArray()) throw invalid();
+        if (!a.path("payments").isArray()) throw invalid();
         for (var payment : a.path("payments")) {
             var p = payment.path("attributes");
             if (!p.path("livemode").isBoolean() || p.path("livemode").asBoolean()) throw invalid();
-            if (!"paid".equals(p.path("status").asString(""))) continue;
+            String paymentState = p.path("status").asString("");
+            if ("failed".equals(paymentState)) { declined = true; continue; }
+            if (!"paid".equals(paymentState)) { processing = true; continue; }
             String source = p.path("source").path("type").asString("");
             if (!allowed.contains(source)) throw invalid();
             channel = switch (source) {
@@ -128,8 +177,12 @@ public class PayMongoClient {
             paid = payment.path("id").asString("");
             if (!paid.matches("pay_[A-Za-z0-9]+")) throw invalid();
         }
-        if (url.isEmpty() && expected == null) throw invalid();
-        return new Session(id, url, paid, channel);
+        String state = switch (a.path("status").asString("")) {
+            case "expired" -> "EXPIRED";
+            case "active" -> processing ? "VERIFYING" : declined ? "DECLINED" : "PENDING";
+            default -> "VERIFYING";
+        };
+        return new Session(id, url, paid, channel, paid == null ? state : "PAID");
     }
 
     private static ResponseStatusException invalid() {

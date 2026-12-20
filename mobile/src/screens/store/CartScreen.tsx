@@ -1,3 +1,4 @@
+import { itemLabel } from "../../../../shared/src/merchandise";
 import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import {
   useEffect,
@@ -447,7 +448,7 @@ function CartSession({
       </View>
 
       <Text className="mb-4 text-muted-foreground">
-        {cartCount} item(s) in your cart
+        {itemLabel(cartCount)} in your cart
       </Text>
 
       {loading && (

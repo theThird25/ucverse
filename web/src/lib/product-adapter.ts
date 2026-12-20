@@ -1,3 +1,4 @@
+import { getProductImage } from "@/lib/product-image";
 
 import type {
   ApiProduct,
@@ -24,7 +25,7 @@ export function normalizeProduct(
 
     priceCentavos: product.priceCentavos,
 
-    image: product.image || "",
+    image: getProductImage(product.image, product.id),
 
     images: Array.isArray(product.images)
       ? product.images

@@ -93,3 +93,8 @@ Desktop.ini
 /.firebase/
 /*-debug*.log
 !/.env.emulator.example
+# Local reports and editor overrides
+test-results/
+playwright-report/
+.vscode/*.local.json
+*.bak

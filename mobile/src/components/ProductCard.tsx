@@ -1,12 +1,9 @@
-import { useState } from "react";
 
 import {
-    Image,
     Pressable,
     View,
 } from "react-native";
 
-import { Shirt } from "lucide-react-native";
 
 import {
     Card,
@@ -24,9 +21,7 @@ import {
     formatMoney,
 } from "@shared/utils/money";
 
-import {
-    getProductImageUrl,
-} from "@/utils/product-image";
+import ProductImage from "@/components/ProductImage";
 
 interface ProductCardProps {
   product: ApiProduct;
@@ -37,12 +32,7 @@ export default function ProductCard({
   product,
   onPress,
 }: ProductCardProps) {
-  const [imageError, setImageError] =
-    useState(false);
 
-  const imageUrl = getProductImageUrl(
-    product.image
-  );
 
   const outOfStock = product.stock <= 0;
 
@@ -55,20 +45,7 @@ export default function ProductCard({
 
         <View className="relative h-40 items-center justify-center bg-slate-100">
 
-          {imageUrl && !imageError ? (
-            <Image
-              source={{ uri: imageUrl }}
-              resizeMode="contain"
-              onError={() => setImageError(true)}
-              className="h-full w-full"
-            />
-          ) : (
-            <Shirt
-              size={60}
-              color="#94A3B8"
-              strokeWidth={1.3}
-            />
-          )}
+          <ProductImage productId={product.id} image={product.image} name={product.name} iconSize={60} />
 
           {outOfStock ? (
             <Badge

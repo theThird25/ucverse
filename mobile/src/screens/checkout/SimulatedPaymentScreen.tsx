@@ -1,6 +1,6 @@
 import { demoQr } from "../../../../shared/src/demoQr";
 import { Image, Linking } from "react-native";
-import { checkoutDestination, hostedMessage } from "../../../../shared/src/hosted";
+import { canOpenHosted, checkoutDestination, hostedFailure, hostedMessage, type HostedResult } from "../../../../shared/src/hosted";
 import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -104,6 +104,7 @@ export default function SimulatedPaymentScreen({
   const [currentOrder, setCurrentOrder] =
     useState<ServerOrder>(order);
 
+  const [hostedStatus, setHostedStatus] = useState<HostedResult["status"]>();
   const [provider, setProvider] =
     useState<OnlinePaymentProvider>("GCASH");
 
@@ -153,7 +154,10 @@ export default function SimulatedPaymentScreen({
           returningFromCheckout.current = false;
           try {
             const result = await paymentService.hosted(order.id, false);
-            if (!controller.signal.aborted) setMessage(hostedMessage(result.status));
+            if (!controller.signal.aborted) {
+              setHostedStatus(result.status);
+              setMessage(hostedMessage(result.status));
+            }
           } catch {
             if (!controller.signal.aborted) setMessage(hostedMessage("VERIFYING"));
           }
@@ -404,16 +408,19 @@ export default function SimulatedPaymentScreen({
       setError("");
       try {
         const result = await paymentService.hosted(id, open);
+        setHostedStatus(result.status);
         if (result.status === "PAID") {
           onPaymentComplete(await orderService.getOrder(id));
-        } else if (open && result.status === "PENDING") {
+        } else if (open && (result.status === "PENDING" || result.status === "DECLINED")) {
           returningFromCheckout.current = true;
           await Linking.openURL(checkoutDestination(result));
         } else {
           setError(hostedMessage(result.status));
         }
-      } catch {
-        setError(hostedMessage("VERIFYING"));
+      } catch (failure) {
+        const status = hostedFailure(failure);
+        setHostedStatus(status);
+        setError(hostedMessage(status));
       } finally {
         submittingRef.current = false;
         setSubmitting(false);
@@ -432,8 +439,8 @@ export default function SimulatedPaymentScreen({
           <Button onPress={() => onPaymentComplete(currentOrder)}><Text>View confirmation</Text></Button>
         ) : (
           <>
-            <Button disabled={submitting || !canPay || currentOrder.paymentReviewRequired} onPress={() => hosted(true)}>
-              <Text>Open or resume checkout</Text>
+            <Button disabled={submitting || !canPay || !canOpenHosted(hostedStatus, currentOrder.paymentReviewRequired)} onPress={() => hosted(true)}>
+              <Text>{hostedStatus === "RETRYABLE" ? "Retry checkout" : "Open or resume checkout"}</Text>
             </Button>
             <Button variant="outline" disabled={submitting} onPress={() => hosted(false)}><Text>Check payment</Text></Button>
           </>

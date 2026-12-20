@@ -1,3 +1,4 @@
+import { normalizeMobile, validMobile } from "../../../../shared/src/merchandise";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -225,6 +226,25 @@ function CheckoutFormContent({
       : draft.paymentMethod,
   };
 
+  const fullName = form.contact.fullName.trim();
+  const phone = normalizeMobile(form.contact.contactNumber);
+  const requirements: string[] = [];
+  if (loading) requirements.push("Checking your shopping bag...");
+  else if (!items.length || hasUnavailableItems) requirements.push("Review unavailable items and quantities in your bag.");
+  if (checkingDelivery) requirements.push("Checking delivery eligibility...");
+  if (!fullName || fullName.length > 150) requirements.push("Enter your full name (up to 150 characters).");
+  if (!validMobile(phone)) requirements.push("Enter your mobile number as 09XX XXX XXXX or +63 9XX XXX XXXX.");
+  if (form.fulfillmentMethod === "DELIVERY") {
+    if (!checkingDelivery && !canDeliver) requirements.push("Select campus pickup. Delivery requires verified UC eligibility.");
+    if (!isValidDeliveryAddress(form.deliveryAddress)) {
+      requirements.push("Complete the region, city, barangay, street address and four-digit ZIP code.");
+    } else if (formatDeliveryAddress(form.deliveryAddress).length > 500) {
+      requirements.push("Shorten your delivery address to 500 characters or fewer.");
+    }
+    if (form.paymentMethod !== "ONLINE_PAYMENT") requirements.push("Select online payment for delivery.");
+  }
+  if (!form.acceptedTerms) requirements.push("Check the box confirming you have reviewed your order.");
+
   function showError(message: string) {
 
     setError(message);
@@ -241,81 +261,9 @@ function CheckoutFormContent({
 
     event.preventDefault();
 
-    if (submittingRef.current || checkingDelivery) return;
-    if (draft.fulfillmentMethod === "DELIVERY" && !canDeliver) {
-      showError("Delivery is unavailable. Select campus pickup to continue.");
-      return;
-    }
-
+    if (submittingRef.current) return;
+    if (requirements.length) return showError(requirements[0]);
     setError("");
-
-    if (
-      items.length === 0 ||
-      loading ||
-      hasUnavailableItems
-    ) {
-      showError("Please check your shopping bag.");
-      return;
-    }
-
-    const fullName = form.contact.fullName.trim();
-
-    if (!fullName || fullName.length > 150) {
-      showError("Please enter a valid full name.");
-      return;
-    }
-
-    const phone = form.contact.contactNumber
-      .replace(/[()\s-]/g, "");
-
-    if (!/^(09\d{9}|\+639\d{9})$/.test(phone)) {
-
-      showError(
-        "Please enter a valid Philippine mobile number."
-      );
-
-      return;
-    }
-
-    if (!form.acceptedTerms) {
-
-      showError("Please confirm your order.");
-
-      return;
-    }
-
-    if (
-      form.fulfillmentMethod === "DELIVERY" &&
-      !canDeliver
-    ) {
-
-      showError(
-        "Delivery is available only to verified UC students."
-      );
-
-      return;
-    }
-
-    if (form.fulfillmentMethod === "DELIVERY") {
-
-      if (form.paymentMethod !== "ONLINE_PAYMENT") {
-
-        showError(
-          "Delivery requires online payment."
-        );
-
-        return;
-      }
-
-      if (!isValidDeliveryAddress(form.deliveryAddress)) {
-
-        showError(
-          "Please complete your delivery address."
-        );
-
-        return;
-      }
-    }
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -633,13 +581,7 @@ function CheckoutFormContent({
           fulfillmentMethod={form.fulfillmentMethod}
           submitting={submitting}
 
-          canSubmit={
-            !checkingDelivery &&
-            form.acceptedTerms &&
-            !loading &&
-            !hasUnavailableItems &&
-            !submitting
-          }
+          requirements={requirements}
         />
 
       </form>

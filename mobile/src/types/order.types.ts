@@ -3,22 +3,8 @@ import type {
     PaymentMethod,
 } from "@/types/checkout.types";
 
-export type ServerOrderStatus =
-  | "PENDING"
-  | "CONFIRMED"
-  | "PREPARING"
-  | "READY_FOR_PICKUP"
-  | "SHIPPED"
-  | "COMPLETED"
-  | "CANCELLED"
-  | "PROCESSING"
-  | "OUT_FOR_DELIVERY";
-
-export type ServerPaymentStatus =
-  | "UNPAID"
-  | "PAID"
-  | "FAILED"
-  | "REFUNDED";
+import type { ServerOrderStatus, ServerPaymentStatus } from "../../../shared/src/order-lifecycle";
+export type { ServerOrderStatus, ServerPaymentStatus };
 
 export interface ServerOrderItem {
   productId: string;

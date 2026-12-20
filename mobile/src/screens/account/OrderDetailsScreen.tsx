@@ -9,7 +9,6 @@ import {
 import {
     ActivityIndicator,
     Alert,
-    Image,
     RefreshControl,
     ScrollView,
     View,
@@ -51,9 +50,7 @@ import {
     formatOrderStatus,
 } from "@/utils/order-lifecycle";
 
-import {
-    getProductImageUrl,
-} from "@/utils/product-image";
+import ProductImage from "@/components/ProductImage";
 
 import {
     formatMoney,
@@ -420,8 +417,6 @@ export default function OrderDetailsScreen({
         <Separator />
 
         {(order.items || []).map((item, index) => {
-          const imageUrl =
-            getProductImageUrl(item.image);
 
           return (
             <View
@@ -429,15 +424,7 @@ export default function OrderDetailsScreen({
               className="flex-row gap-3"
             >
               <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-lg bg-muted">
-                {imageUrl ? (
-                  <Image
-                    source={{ uri: imageUrl }}
-                    className="h-full w-full"
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <Package size={26} color="#64748B" />
-                )}
+                <ProductImage productId={item.productId} image={item.image} name={item.productName} />
               </View>
 
               <View className="flex-1 gap-1">

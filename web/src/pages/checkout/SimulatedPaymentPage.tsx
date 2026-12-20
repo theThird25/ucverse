@@ -1,5 +1,6 @@
+import { formatPrice } from "@/lib/order-format";
 import { demoQr } from "../../../../shared/src/demoQr";
-import { checkoutDestination, hostedMessage } from "../../../../shared/src/hosted";
+import { canOpenHosted, checkoutDestination, hostedFailure, hostedMessage, type HostedResult } from "../../../../shared/src/hosted";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -53,13 +54,6 @@ const providers = [
   },
 ] as const;
 
-function formatPrice(centavos: number) {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-  }).format(centavos / 100);
-}
-
 export default function SimulatedPaymentPage() {
   const { orderId } = useParams<{
     orderId: string;
@@ -82,6 +76,7 @@ function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
   const [order, setOrder] =
     useState<ServerOrder | null>(null);
 
+  const [hostedStatus, setHostedStatus] = useState<HostedResult["status"]>();
   const [provider, setProvider] =
     useState<OnlinePaymentProvider>("GCASH");
 
@@ -278,15 +273,18 @@ function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
       try {
         const result = await paymentService.hosted(id, open);
         if (!mounted.current) return;
+        setHostedStatus(result.status);
         if (result.status === "PAID") {
           openConfirmation(await orderService.getOrder(id));
-        } else if (open && result.status === "PENDING") {
+        } else if (open && (result.status === "PENDING" || result.status === "DECLINED")) {
           window.location.assign(checkoutDestination(result));
         } else {
           setError(hostedMessage(result.status));
         }
-      } catch {
-        setError(hostedMessage("VERIFYING"));
+      } catch (failure) {
+        const status = hostedFailure(failure);
+        setHostedStatus(status);
+        setError(hostedMessage(status));
       } finally {
         processingRef.current = false;
         setProcessing(false);
@@ -303,8 +301,8 @@ function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
         </div>
         <p>Enter test details only on PayMongo. After returning, reopen this order and check payment.</p>
         <button className="rounded-lg bg-primary p-3 text-primary-foreground disabled:opacity-50"
-          disabled={processing || order.status !== "PENDING" || order.paymentStatus === "PAID" || order.paymentReviewRequired}
-          onClick={() => hosted(true)}>Open or resume checkout</button>
+          disabled={processing || order.status !== "PENDING" || order.paymentStatus === "PAID" || !canOpenHosted(hostedStatus, order.paymentReviewRequired)}
+          onClick={() => hosted(true)}>{hostedStatus === "RETRYABLE" ? "Retry checkout" : "Open or resume checkout"}</button>
         <button className="rounded-lg border p-3" disabled={processing} onClick={() => hosted(false)}>Check payment</button>
         <p role="status">{processing ? "Contacting PayMongo..." : error ||
           (order.paymentReviewRequired ? hostedMessage("VERIFYING") : "")}</p>

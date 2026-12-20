@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 import {
   useEffect,
   useMemo,
@@ -600,15 +601,12 @@ function CustomerDetails({
                     className="flex items-center gap-3"
                   >
 
-                    {item.image && (
-
-                      <img
+                    <ProductImage
+                        productId={item.productId}
                         src={item.image}
                         alt={item.productName}
                         className="size-14 rounded-lg bg-secondary object-contain"
                       />
-
-                    )}
 
                     <div className="min-w-0 flex-1">
 

@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -92,28 +93,17 @@ export default function CartItemCard({
   const productPath =
     `/shop/${encodeURIComponent(product.id)}`;
 
-  const placeholder =
-    "/images/products/demo-placeholder.svg";
-
   return (
     <article className="grid grid-cols-[100px_minmax(0,1fr)] gap-4 border-b py-6 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
       <Link
         to={productPath}
         className="aspect-[4/5] overflow-hidden rounded-lg bg-secondary"
       >
-        <img
-          src={product.image || placeholder}
+        <ProductImage
+          productId={product.id}
+          src={product.image}
           alt={product.name}
           loading="lazy"
-          onError={(event) => {
-            const image = event.currentTarget;
-
-            if (
-              image.getAttribute("src") !== placeholder
-            ) {
-              image.src = placeholder;
-            }
-          }}
           className="h-full w-full object-contain transition-transform duration-300 hover:scale-105"
         />
       </Link>

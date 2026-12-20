@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 
 import { ImagePlus, Save } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -197,7 +198,7 @@ export default function ProductForm({
         <div className="flex flex-col gap-4 sm:flex-row">
           <div className="flex aspect-[4/5] w-36 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-secondary">
             {image ? (
-              <img
+              <ProductImage
                 src={image}
                 alt="Product preview"
                 className="size-full object-contain"

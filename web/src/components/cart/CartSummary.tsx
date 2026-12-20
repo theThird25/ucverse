@@ -71,7 +71,7 @@ export default function CartSummary() {
         <div className="mt-8 space-y-5">
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="text-muted-foreground">
-              Items
+              {cartCount === 1 ? "Item" : "Items"}
             </span>
 
             <span className="font-medium">

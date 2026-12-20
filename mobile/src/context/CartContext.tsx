@@ -1,3 +1,4 @@
+import { itemLabel } from "../../../shared/src/merchandise";
 import {
     createContext,
     useEffect,
@@ -265,7 +266,7 @@ export function CartProvider({
       return {
         success: false,
         message:
-          `Only ${available} item(s) available in ${size}.`,
+          `Only ${itemLabel(available)} available in ${size}.`,
       };
     }
 

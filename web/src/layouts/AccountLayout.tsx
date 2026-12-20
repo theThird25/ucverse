@@ -1,3 +1,4 @@
+import { itemLabel } from "../../../shared/src/merchandise";
 import { CurrentYear } from "@/components/common/CurrentYear";
 import { useState } from "react";
 
@@ -171,7 +172,7 @@ export default function AccountLayout() {
 
             <Link
               to="/cart"
-              aria-label={`Shopping bag, ${cartCount} items`}
+              aria-label={`Shopping bag, ${itemLabel(cartCount)}`}
               className="relative flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-secondary sm:size-10"
             >
 

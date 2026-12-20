@@ -1,3 +1,4 @@
+import { itemLabel } from "../../../../shared/src/merchandise";
 import { useState } from "react";
 
 import {
@@ -423,7 +424,7 @@ export default function Navbar() {
 
           <Link
             to="/cart"
-            aria-label={`Shopping bag, ${cartCount} items`}
+            aria-label={`Shopping bag, ${itemLabel(cartCount)}`}
             className="relative flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-secondary sm:size-10"
           >
 

@@ -1,10 +1,10 @@
+import ProductImage from "@/components/ui/product-image";
 
 import { useState } from "react";
 
 import {
   ChevronLeft,
   ChevronRight,
-  Package,
 } from "lucide-react";
 
 interface Props {
@@ -27,9 +27,6 @@ export default function ProductImageGallery({
   const [selectedIndex, setSelectedIndex] =
     useState(0);
 
-  const [failedImages, setFailedImages] =
-    useState<string[]>([]);
-
   const activeIndex = Math.min(
     selectedIndex,
     Math.max(0, gallery.length - 1)
@@ -37,14 +34,6 @@ export default function ProductImageGallery({
 
   const activeImage =
     gallery[activeIndex];
-
-  function markFailed(source: string) {
-    setFailedImages(previous =>
-      previous.includes(source)
-        ? previous
-        : [...previous, source]
-    );
-  }
 
   function previousImage() {
     setSelectedIndex(
@@ -64,31 +53,11 @@ export default function ProductImageGallery({
 
       <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-muted">
 
-        {activeImage &&
-          !failedImages.includes(activeImage) ? (
-
-          <img
-            key={activeImage}
-            src={activeImage}
-            alt={`${productName} - image ${activeIndex + 1}`}
-            className="h-full w-full object-cover"
-            onError={() =>
-              markFailed(activeImage)
-            }
-          />
-
-        ) : (
-
-          <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
-
-            <Package className="size-16" />
-
-            <p className="text-sm">
-              Image unavailable
-            </p>
-
-          </div>
-        )}
+        <ProductImage
+          src={activeImage}
+          alt={productName}
+          loading="eager"
+        />
 
         {gallery.length > 1 && (
           <>
@@ -139,21 +108,7 @@ export default function ProductImageGallery({
               }`}
             >
 
-              {!failedImages.includes(source) ? (
-                <img
-                  src={source}
-                  alt={`${productName} thumbnail ${index + 1}`}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                  onError={() =>
-                    markFailed(source)
-                  }
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center">
-                  <Package className="size-5 text-muted-foreground" />
-                </div>
-              )}
+              <ProductImage src={source} alt={productName} />
 
             </button>
           ))}

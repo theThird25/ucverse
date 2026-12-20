@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 
 import { useMemo, useState } from "react";
 
@@ -399,19 +400,12 @@ export default function AdminInventoryPage() {
 
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-neutral-100">
 
-                          {product.image ? (
-
-                            <img
+                          <ProductImage
+                              productId={product.productId}
                               src={product.image}
                               alt={product.productName}
-                              className="h-full w-full object-cover"
+                              className="h-full w-full object-contain"
                             />
-
-                          ) : (
-
-                            <Package size={20} />
-
-                          )}
 
                         </div>
 

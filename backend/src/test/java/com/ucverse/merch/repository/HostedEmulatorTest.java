@@ -27,6 +27,23 @@ class HostedEmulatorTest {
     private final AuthPrincipal buyer = new AuthPrincipal(id, "buyer@example.test", true, false);
 
     @BeforeAll static void connect() throws Exception {
+        // A second, disposable suite can run without touching the manual acceptance emulators.
+        String project = System.getenv("FIREBASE_PROJECT_ID");
+        if (project != null && project.matches("demo-hosted-[a-f0-9]{8}")) {
+            assertEquals("127.0.0.1:18085", System.getenv("FIRESTORE_EMULATOR_HOST"));
+            assertEquals("127.0.0.1:19099", System.getenv("FIREBASE_AUTH_EMULATOR_HOST"));
+            var local = com.google.auth.oauth2.GoogleCredentials.create(new com.google.auth.oauth2.AccessToken(
+                    UUID.randomUUID().toString(), new java.util.Date(Long.MAX_VALUE)));
+            app = FirebaseApp.initializeApp(com.google.firebase.FirebaseOptions.builder()
+                    .setCredentials(local).setProjectId(project)
+                    .setFirestoreOptions(com.google.cloud.firestore.FirestoreOptions.newBuilder()
+                            .setEmulatorHost("127.0.0.1:18085").setProjectId(project).build()).build(), "hosted-tests");
+            db = com.google.firebase.cloud.FirestoreClient.getFirestore(app);
+            var auth = com.google.firebase.auth.FirebaseAuth.getInstance(app);
+            auth.createUser(new com.google.firebase.auth.UserRecord.CreateRequest().setUid("demo-buyer"));
+            assertEquals("demo-buyer", auth.getUser("demo-buyer").getUid());
+            return;
+        }
         var config = new FirebaseConfig();
         var env = new MockEnvironment();
         env.setActiveProfiles("emulator");
@@ -105,6 +122,61 @@ class HostedEmulatorTest {
         hosted.acknowledge(event);
         assertNull(hosted.eventTarget(event, session, id));
         assertEquals(session, hosted.transact(id, id, false, null, null).session());
+    }
+
+    @Test void checkBeforeCreationAndLegacyUncertainReservationNeverCreateSessions() throws Exception {
+        var order = db.collection("orders").document(id);
+        order.create(Map.of("customerId", id, "status", "PENDING", "paymentMethod", "ONLINE_PAYMENT",
+                "paymentProcessor", "PAYMONGO_TEST", "reference", id, "paymentStatus", "UNPAID",
+                "totalCentavos", 35000, "createdAt", Timestamp.now())).get();
+        var repo = new HostedRepository(db);
+        assertEquals("NOT_STARTED", repo.transact(id, id, false, null, null).status());
+        var ref = db.collection("hostedAttempts").document(id);
+        assertFalse(ref.get().get().exists());
+        order.update("hostedAttemptStarted", true, "paymentReviewRequired", true).get();
+        ref.create(Map.of("uid", id, "reference", id, "amount", 35000, "token", id, "createdAt", Timestamp.now())).get();
+        assertEquals("VERIFYING", repo.transact(id, id, true, null, null).status());
+        assertEquals(id, ref.get().get().getString("token"));
+        assertThrows(ResponseStatusException.class, () -> repo.transact(id, "other", true, null, null));
+    }
+
+    @Test void onlyOneRetryAfterRejectionAndNoRetryAfterTimeout() throws Exception {
+        var order = db.collection("orders").document(id);
+        order.create(Map.of("customerId", id, "status", "PENDING", "paymentMethod", "ONLINE_PAYMENT",
+                "paymentProcessor", "PAYMONGO_TEST", "reference", id, "paymentStatus", "UNPAID",
+                "totalCentavos", 35000, "createdAt", Timestamp.now())).get();
+        var repo = new HostedRepository(db);
+        var first = repo.transact(id, id, true, null, null);
+        var rejected = com.ucverse.merch.service.HostedDiagnostics.failure("AUTHENTICATION", true, 401);
+        repo.recordFailure(id, first, rejected);
+        assertEquals("RETRYABLE", repo.transact(id, id, false, null, null).status());
+        var results = race(() -> repo.transact(id, id, true, null, null));
+        var retry = results.stream().filter(a -> a.status().equals("CREATING")).findFirst().orElseThrow();
+        assertNotEquals(first.token(), retry.token());
+        assertEquals(1, results.stream().filter(a -> a.status().equals("VERIFYING")).count());
+        var timeout = com.ucverse.merch.service.HostedDiagnostics.failure("TIMEOUT", false, 0);
+        repo.recordFailure(id, retry, timeout);
+        repo.recordFailure(id, first, rejected);
+        assertEquals("VERIFYING", repo.transact(id, id, true, null, null).status());
+        assertEquals(retry.token(), repo.transact(id, id, true, null, null).token());
+    }
+
+    @Test void recoveredActiveCheckoutResumesSameIdAndLeavesPaymentUnpaid() throws Exception {
+        var order = db.collection("orders").document(id);
+        order.create(Map.of("customerId", id, "status", "PENDING", "paymentMethod", "ONLINE_PAYMENT",
+                "paymentProcessor", "PAYMONGO_TEST", "reference", id, "paymentStatus", "UNPAID",
+                "totalCentavos", 35000, "createdAt", Timestamp.now())).get();
+        var repo = new HostedRepository(db);
+        var first = repo.transact(id, id, true, null, null);
+        var checking = repo.transact(id, id, false, null, null);
+        var recovered = new PayMongoClient.Session("cs_example", null, null);
+        repo.transact(id, id, false, checking, recovered);
+        var resumed = repo.transact(id, id, true, null, null);
+        assertEquals(first.token(), resumed.token());
+        assertEquals("cs_example", resumed.session());
+        assertEquals("CHECKING", resumed.status());
+        assertEquals("UNPAID", order.get().get().getString("paymentStatus"));
+        assertFalse(order.get().get().getBoolean("paymentReviewRequired"));
     }
 
     @Test void duplicateSettlementCreatesOnePayment() throws Exception {

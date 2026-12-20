@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 import { CurrentYear } from "@/components/common/CurrentYear";
 
 import { Link, Outlet, useLocation } from "react-router-dom";
@@ -121,7 +122,7 @@ export default function AuthLayout() {
                     bg-neutral-800
                   "
                 >
-                  <img
+                  <ProductImage
                     src={product.image}
                     alt={product.name}
                     className="

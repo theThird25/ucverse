@@ -23,8 +23,15 @@ config.watchFolders = [
   ...new Set([
     ...(config.watchFolders || []),
     sharedRoot,
+    path.resolve(projectRoot, "../web/public/images/products"),
   ]),
 ];
+
+// Metro resolves the shared PNG's generated asset-registry import from its own directory.
+config.resolver.extraNodeModules = {
+  ...config.resolver.extraNodeModules,
+  "react-native": path.resolve(projectRoot, "node_modules/react-native"),
+};
 
 module.exports = withNativeWind(config, {
   input: "./global.css",

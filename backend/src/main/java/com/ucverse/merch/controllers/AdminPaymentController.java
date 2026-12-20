@@ -1,4 +1,3 @@
-
 package com.ucverse.merch.controllers;
 
 import java.util.List;
@@ -13,6 +12,7 @@ import com.ucverse.merch.dto.PaymentResponse;
 import com.ucverse.merch.dto.PaymentActionRequest;
 
 import com.ucverse.merch.security.AuthPrincipal;
+import com.ucverse.merch.service.HostedService;
 import com.ucverse.merch.service.PaymentService;
 
 @RestController
@@ -20,11 +20,16 @@ import com.ucverse.merch.service.PaymentService;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminPaymentController {
 
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.ucverse.merch.service.HostedService hosted;
+    private final PaymentService service;
+    private final HostedService hosted;
+
+    public AdminPaymentController(PaymentService service, HostedService hosted) {
+        this.service = service;
+        this.hosted = hosted;
+    }
 
     @PostMapping("/orders/{orderId}/payments/reconcile")
-    public com.ucverse.merch.service.HostedService.Result reconcile(
+    public HostedService.Result reconcile(
             @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId) {
         return hosted.adminCheck(user, orderId);
     }
@@ -33,19 +38,10 @@ public class AdminPaymentController {
             @jakarta.validation.constraints.Pattern(regexp = "cs_[A-Za-z0-9]{1,100}") String sessionId) {}
 
     @PostMapping("/orders/{orderId}/payments/recover")
-    public com.ucverse.merch.service.HostedService.Result recover(
+    public HostedService.Result recover(
             @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId,
             @Valid @RequestBody Recovery request) {
         return hosted.adminRecover(user, orderId, request.sessionId());
-    }
-
-    private final PaymentService service;
-
-    public AdminPaymentController(
-            PaymentService service
-    ) {
-
-        this.service = service;
     }
 
     @GetMapping("/payments")

@@ -1,13 +1,12 @@
+import { itemLabel } from "../../../shared/src/merchandise";
 import { useState } from "react";
 
 import {
     Alert,
-    Image,
     View,
 } from "react-native";
 
 import {
-    Shirt,
     Trash2,
 } from "lucide-react-native";
 
@@ -19,9 +18,7 @@ import QuantitySelector from "@/components/QuantitySelector";
 
 import { useCart } from "@/hooks/useCart";
 
-import {
-    getProductImageUrl,
-} from "@/utils/product-image";
+import ProductImage from "@/components/ProductImage";
 
 import {
     formatMoney,
@@ -53,15 +50,10 @@ export default function CartItemCard({
     removeFromCart,
   } = useCart();
 
-  const [imageError, setImageError] =
-    useState(false);
 
   const [error, setError] =
     useState("");
 
-  const imageUrl = getProductImageUrl(
-    product?.image
-  );
 
   const stock =
     Math.min(99, product?.stockBySize?.[item.size] || 0);
@@ -120,21 +112,7 @@ export default function CartItemCard({
 
         <View className="h-24 w-24 items-center justify-center overflow-hidden rounded-xl bg-muted">
 
-          {imageUrl && !imageError ? (
-            <Image
-              source={{ uri: imageUrl }}
-              resizeMode="contain"
-              className="h-full w-full"
-              onError={() =>
-                setImageError(true)
-              }
-            />
-          ) : (
-            <Shirt
-              size={42}
-              color="#94A3B8"
-            />
-          )}
+          <ProductImage productId={item.productId} image={product?.image} name={product?.name} iconSize={42} />
 
         </View>
 
@@ -184,7 +162,7 @@ export default function CartItemCard({
           <Text className="text-sm text-destructive">
             {!product || unavailable
               ? "This product is currently unavailable."
-              : `Only ${stock} item(s) available in this size.`}
+              : `Only ${itemLabel(stock)} available in this size.`}
           </Text>
 
           {product &&

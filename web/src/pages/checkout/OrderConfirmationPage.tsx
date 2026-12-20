@@ -1,3 +1,4 @@
+import ProductImage from "@/components/ui/product-image";
 
 import {
   Link,
@@ -120,7 +121,7 @@ export default function OrderConfirmationPage() {
 
             <div className="flex justify-between gap-4 text-sm">
               <span className="text-muted-foreground">
-                Items
+                {itemCount === 1 ? "Item" : "Items"}
               </span>
               <span className="font-semibold">
                 {itemCount}
@@ -197,10 +198,11 @@ export default function OrderConfirmationPage() {
                   className="flex items-center gap-4 py-4"
                 >
 
-                  <img
+                  <ProductImage
+                    productId={item.productId}
                     src={item.image}
                     alt={item.productName}
-                    className="h-20 w-16 rounded-lg bg-secondary object-cover"
+                    className="h-20 w-16 shrink-0 rounded-lg bg-secondary object-contain"
                   />
 
                   <div className="min-w-0 flex-1">

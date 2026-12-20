@@ -4,7 +4,6 @@ import {
 } from "react";
 
 import {
-  Image,
   RefreshControl,
   ScrollView,
   View,
@@ -12,7 +11,6 @@ import {
 
 import AddToCartPanel from "@/components/AddToCartPanel";
 
-import { Shirt } from "lucide-react-native";
 
 import type {
   NativeStackScreenProps,
@@ -29,7 +27,7 @@ import StoreState from "@/components/StoreState";
 
 import { productService } from "@/services/product.service";
 
-import { getProductImageUrl } from "@/utils/product-image";
+import ProductImage from "@/components/ProductImage";
 
 import { formatMoney } from "@shared/utils/money";
 
@@ -64,8 +62,6 @@ export default function ProductDetailsScreen({
   const [selectedImage, setSelectedImage] =
     useState("");
 
-  const [imageError, setImageError] =
-    useState(false);
 
   const [loading, setLoading] =
     useState(true);
@@ -85,7 +81,6 @@ export default function ProductDetailsScreen({
       setProduct(null);
       setRelated([]);
       setSelectedSize("");
-      setImageError(false);
 
       try {
         if (!productId || !/^[a-zA-Z0-9_-]{1,100}$/.test(productId)) {
@@ -177,8 +172,6 @@ export default function ProductDetailsScreen({
     );
   }
 
-  const imageUrl =
-    getProductImageUrl(selectedImage);
 
   const images = Array.from(
     new Set(
@@ -205,20 +198,7 @@ export default function ProductDetailsScreen({
 
       <View className="h-80 items-center justify-center bg-slate-100">
 
-        {imageUrl && !imageError ? (
-          <Image
-            source={{ uri: imageUrl }}
-            resizeMode="contain"
-            className="h-full w-full"
-            onError={() => setImageError(true)}
-          />
-        ) : (
-          <Shirt
-            size={100}
-            color="#94A3B8"
-            strokeWidth={1}
-          />
-        )}
+        <ProductImage productId={product.id} image={selectedImage} name={product.name} iconSize={100} />
 
       </View>
 
@@ -238,7 +218,6 @@ export default function ProductDetailsScreen({
                       : "outline"
                   }
                   onPress={() => {
-                    setImageError(false);
                     setSelectedImage(image);
                   }}
                 >

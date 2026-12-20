@@ -1,4 +1,3 @@
-
 package com.ucverse.merch.controllers;
 
 import java.util.List;
@@ -13,6 +12,7 @@ import com.ucverse.merch.dto.PaymentResponse;
 import com.ucverse.merch.dto.SimulatePaymentRequest;
 
 import com.ucverse.merch.security.AuthPrincipal;
+import com.ucverse.merch.service.HostedService;
 import com.ucverse.merch.service.PaymentService;
 
 @RestController
@@ -20,28 +20,24 @@ import com.ucverse.merch.service.PaymentService;
 @PreAuthorize("hasRole('CUSTOMER')")
 public class PaymentController {
 
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.ucverse.merch.service.HostedService hosted;
+    private final PaymentService service;
+    private final HostedService hosted;
+
+    public PaymentController(PaymentService service, HostedService hosted) {
+        this.service = service;
+        this.hosted = hosted;
+    }
 
     @PostMapping("/hosted")
-    public com.ucverse.merch.service.HostedService.Result checkout(
+    public HostedService.Result checkout(
             @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId) {
         return hosted.process(user, orderId, true);
     }
 
     @PostMapping("/reconcile")
-    public com.ucverse.merch.service.HostedService.Result reconcile(
+    public HostedService.Result reconcile(
             @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId) {
         return hosted.process(user, orderId, false);
-    }
-
-    private final PaymentService service;
-
-    public PaymentController(
-            PaymentService service
-    ) {
-
-        this.service = service;
     }
 
     @GetMapping

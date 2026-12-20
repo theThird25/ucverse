@@ -1,11 +1,10 @@
+import { itemLabel } from "../../../shared/src/merchandise";
 import {
-    Image,
     View,
 } from "react-native";
 
 import {
     ChevronRight,
-    Package,
     ShoppingBag,
     Truck,
 } from "lucide-react-native";
@@ -23,9 +22,7 @@ import {
     formatOrderDate,
 } from "@/utils/order-lifecycle";
 
-import {
-    getProductImageUrl,
-} from "@/utils/product-image";
+import ProductImage from "@/components/ProductImage";
 
 import {
     formatMoney,
@@ -48,8 +45,6 @@ export default function OrderCard({
 
   const firstItem = items[0];
 
-  const imageUrl =
-    getProductImageUrl(firstItem?.image);
 
   const itemCount = items.reduce(
     (total, item) => total + item.quantity,
@@ -80,15 +75,7 @@ export default function OrderCard({
 
       <View className="flex-row items-center gap-3">
         <View className="h-20 w-20 items-center justify-center overflow-hidden rounded-lg bg-muted">
-          {imageUrl ? (
-            <Image
-              source={{ uri: imageUrl }}
-              className="h-full w-full"
-              resizeMode="contain"
-            />
-          ) : (
-            <Package size={32} color="#64748B" />
-          )}
+          <ProductImage productId={firstItem?.productId} image={firstItem?.image} name={firstItem?.productName} />
         </View>
 
         <View className="flex-1 gap-1">
@@ -104,7 +91,7 @@ export default function OrderCard({
           )}
 
           <Text className="text-sm text-muted-foreground">
-            {itemCount} item(s)
+            {itemLabel(itemCount)}
           </Text>
 
           {items.length > 1 && (

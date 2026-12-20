@@ -36,6 +36,18 @@ try {
 
 Sign in with buyer@example.test or admin@example.test using the local password. The verified buyer is pickup-only. Demo shirt starts at PHP 350.00 with 20 units in size M.
 
+### Repair a missing Demo shirt image
+
+The normal fixture command preserves existing products. With the original emulators still running, use this once from the repository root if the Demo shirt has a blank image.
+
+~~~powershell
+. .\scripts\Local-Test.ps1
+Test-UcverseEmulators
+node .\admin-setup\prepare-demo.cjs --repair-shirt-image
+~~~
+
+This mode needs no password. It verifies the local PNG, demo project, emulator ports, product identity and PHP 350 price. It updates only the blank image field in a transaction and refuses to replace a custom image. Running it again leaves the document unchanged. Refresh the storefront. Historical Demo shirt order lines resolve the same PNG at display time without editing saved orders.
+
 ## 3. Start Spring Boot in simulation mode
 
 ~~~powershell
@@ -112,7 +124,7 @@ Use a fresh hosted pickup order for each scenario. Record the reference, startin
 | Decline | Use the documented insufficient-funds test case. Return and check again. | No PAID record. Retry the original session if PayMongo permits before the deadline. |
 | Cancel | Cancel or close the hosted page. Reopen the order and check. | Return navigation alone does not change payment status. |
 | Lost client response | Close UCverse immediately after opening a checkout. Reopen the same order. | Resume the saved session. If the session ID is missing, verification remains pending. Never create a replacement to bypass review. |
-| Administrator | Sign in as admin in a separate browser profile. Open Orders, select the reference and choose Check PayMongo. | A server lookup controls the result. If flagged and the original session ID is available in the test dashboard, enter that ID only, then Verify original session. Unmatched evidence stays unpaid. |
+| Administrator | Sign in as admin in a separate browser profile. Open Orders, select the reference and choose Check PayMongo. | A server lookup controls the result. If flagged and the original session ID is available in the test dashboard, enter that ID only, then Verify original session. If PayMongo confirms the original active unpaid session and all checks pass, the buyer can refresh the order and resume that session before the deadline. Unmatched evidence stays unpaid. |
 | Expiry | Leave a pending online order for 30 minutes and allow the next scheduler scan. | CANCELLED, stock restored once. No additional restoration after another scan. Late evidence requires review. |
 | Ownership | Try to access the original order through another synthetic buyer. | Order and payment data remain private. |
 

@@ -1,3 +1,5 @@
+import { formatPrice, formatDate, formatText } from "@/lib/order-format";
+import ProductImage from "@/components/ui/product-image";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
@@ -40,30 +42,6 @@ import type {
   ServerOrder,
   ServerOrderStatus,
 } from "@/types/server-order.types";
-
-function formatPrice(centavos: number) {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-  }).format(centavos / 100);
-}
-
-function formatDate(value: string) {
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString("en-PH");
-}
-
-function formatText(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (letter) =>
-      letter.toUpperCase()
-    );
-}
 
 export default function OrderDetailsPage() {
 
@@ -503,15 +481,12 @@ function OrderDetailsContent() {
               className="flex items-center gap-4 py-5"
             >
               <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-secondary sm:size-24">
-                {item.image ? (
-                  <img
+                <ProductImage
+                    productId={item.productId}
                     src={item.image}
                     alt={item.productName}
                     className="size-full object-contain"
                   />
-                ) : (
-                  <Package className="size-8" />
-                )}
               </div>
 
               <div className="min-w-0 flex-1">

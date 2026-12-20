@@ -1,3 +1,4 @@
+import type { ServerOrderStatus } from "@/types/order.types";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
 
@@ -7,7 +8,7 @@ import {
 } from "@/utils/order-lifecycle";
 
 interface Props {
-  status: string;
+  status: ServerOrderStatus;
 }
 
 const STYLES: Record<
