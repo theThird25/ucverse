@@ -544,12 +544,12 @@ function CheckoutFormContent({
               <div>
 
                 <p className="font-semibold">
-                  Simulated online payment
+                  Online test payment
                 </p>
 
                 <p className="mt-1">
-                  GCash, Maya and card payments are
-                  simulated for this academic project.
+                  Available payment methods depend on the
+                  test mode configured for this order.
                   No real money will be charged.
                 </p>
 

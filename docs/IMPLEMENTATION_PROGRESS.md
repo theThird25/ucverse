@@ -1,5 +1,13 @@
 # UCverse implementation progress
 
+## Local emulator acceptance and payment recovery, 2026-12-20
+
+[Manual acceptance](MANUAL_ACCEPTANCE.md) covers isolated startup, synthetic identities, simulated payments and the optional [PayMongo test flow](PAYMONGO_TEST.md). These instructions supersede the historical simulator-only notes below. The SRS is unchanged.
+
+The emulator profile uses loopback Auth and Firestore with a demo project and no service-account file. The backend reserves one hosted attempt per order. Lost session creation now returns VERIFYING without another POST. A signed webhook or administrator can supply a candidate session for a fresh server lookup. Recovery requires the original attempt metadata and verified payment evidence. The expiry transaction cancels unpaid orders and restores inventory even if the gateway is unavailable. Late or conflicting evidence is flagged for review.
+
+Maven clean verify passed 58 tests without skips including the OpenAPI contract and three local emulator tests. A packaged backend using emulator and catalog-smoke profiles returned the demo product and rejected anonymous checkout. Web production build, Oxlint and mobile TypeScript passed. Expo Android, iOS and web production bundles were generated. The temporary emulator workflow also passed the full suite and stopped its own processes. Provider responses were mocked. Browser, device, actual test-mode payment and webhook delivery remain manual acceptance items.
+
 ## Phase K final integration, 2026-12-14
 
 Ready for [Phase L manual acceptance](#phase-l-acceptance). This entry supersedes older readiness notes below. Historical H, I and J evidence remains intact. The active Windows 11 host DESKTOP-3MQKGNP uses `C:\Users\T H I R D Y\ucverse`. Use the [portable startup commands](../README.md#physical-device-startup) on either computer.

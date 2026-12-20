@@ -1,3 +1,4 @@
+import { CurrentYear } from "@/components/common/CurrentYear";
 
 import { useState } from "react";
 
@@ -257,7 +258,7 @@ export default function AdminLayout() {
             <footer className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t py-6 text-xs text-muted-foreground">
 
               <span>
-                © {new Date().getFullYear()} UCverse.
+                © <CurrentYear /> UCverse.
               </span>
 
               <span>

@@ -106,11 +106,11 @@ export default function PaymentSelector({
             </p>
 
             <p className="mt-1 text-xs text-muted-foreground">
-              GCash, Maya or debit/credit card.
+              Card checkout or simulated payment methods.
             </p>
 
             <span className="mt-3 inline-block rounded-full bg-secondary px-3 py-1 text-xs font-medium">
-              Simulated payment
+              Test mode
             </span>
 
             <p className="mt-2 text-xs text-muted-foreground">

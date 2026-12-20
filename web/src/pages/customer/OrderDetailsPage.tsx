@@ -66,7 +66,7 @@ function formatText(value: string) {
 }
 
 export default function OrderDetailsPage() {
-  const queryClient = useQueryClient();
+
   const { orderId } = useParams<{
     orderId: string;
   }>();
@@ -74,32 +74,37 @@ export default function OrderDetailsPage() {
   const { user } = useAuth();
 
   const userId = user?.uid;
+  return <OrderDetailsContent key={JSON.stringify([userId, orderId])} />;
+}
+
+function OrderDetailsContent() {
+  const queryClient = useQueryClient();
+  const userId = useAuth().user?.uid;
+  const { orderId } = useParams();
 
   const [order, setOrder] =
     useState<ServerOrder | null>(null);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(userId && orderId));
   const [cancelling, setCancelling] = useState(false);
 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  function reloadData() {
+    setLoading(true);
+    setError("");
+    setNotice("");
+    setOrder(null);
+    setRefresh(previous => previous + 1);
+  }
+
   const [refresh, setRefresh] = useState(0);
 
   const cancellingRef = useRef(false);
 
   useEffect(() => {
-    if (!orderId || !userId) {
-      setOrder(null);
-      setLoading(false);
-      return;
-    }
-
+    if (!orderId || !userId) return;
     let active = true;
-
-    setLoading(true);
-    setError("");
-    setNotice("");
-    setOrder(null);
 
     orderService
       .getOrder(orderId)
@@ -206,7 +211,7 @@ export default function OrderDetailsPage() {
           <button
             type="button"
             onClick={() =>
-              setRefresh((previous) => previous + 1)
+              reloadData()
             }
             className="mt-6 rounded-lg border px-6 py-3 text-sm font-semibold"
           >
@@ -303,7 +308,7 @@ export default function OrderDetailsPage() {
           type="button"
           disabled={cancelling}
           onClick={() =>
-            setRefresh((previous) => previous + 1)
+            reloadData()
           }
           className="flex items-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium"
         >
@@ -696,7 +701,7 @@ export default function OrderDetailsPage() {
           <div className="mt-6 space-y-4">
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-800">
               Your payment is incomplete. Continue
-              to the simulated payment gateway before
+              to checkout before
               the order expires.
             </div>
 

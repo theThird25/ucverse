@@ -8,6 +8,12 @@ import type {
 } from "@/types/payment.types";
 
 export const paymentService = {
+  hosted(orderId: string, open: boolean) {
+    const action = open ? "hosted" : "reconcile";
+    return apiRequest<import("../../../shared/src/hosted").HostedResult>(
+      "/orders/" + encodeURIComponent(orderId) + "/payments/" + action, { method: "POST" }
+    );
+  },
 
   async getOrderPayments(
     orderId: string
@@ -54,6 +60,19 @@ export const paymentService = {
     return apiRequest<PaymentTransaction[]>(
 
       `/admin/orders/${encodeURIComponent(orderId)}/payments`
+    );
+  },
+
+  recoverHosted(orderId: string, sessionId: string) {
+    return apiRequest<import("../../../shared/src/hosted").HostedResult>(
+      "/admin/orders/" + encodeURIComponent(orderId) + "/payments/recover",
+      { method: "POST", body: JSON.stringify({ sessionId }) }
+    );
+  },
+
+  reconcileHosted(orderId: string) {
+    return apiRequest<import("../../../shared/src/hosted").HostedResult>(
+      "/admin/orders/" + encodeURIComponent(orderId) + "/payments/reconcile", { method: "POST" }
     );
   },
 

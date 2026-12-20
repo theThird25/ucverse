@@ -1,0 +1,124 @@
+package com.ucverse.merch.repository;
+
+import com.google.cloud.Timestamp;
+import com.google.cloud.firestore.Firestore;
+import com.google.firebase.FirebaseApp;
+import com.ucverse.merch.config.FirebaseConfig;
+import com.ucverse.merch.dto.CreateOrderRequest;
+import com.ucverse.merch.dto.SimulatePaymentRequest;
+import com.ucverse.merch.model.*;
+import com.ucverse.merch.security.AuthPrincipal;
+import com.ucverse.merch.service.PayMongoClient;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.*;
+import java.util.concurrent.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@EnabledIfEnvironmentVariable(named = "UCVERSE_EMULATOR_TEST", matches = "true")
+class HostedEmulatorTest {
+    private static FirebaseApp app;
+    private static Firestore db;
+    private final String id = UUID.randomUUID().toString();
+    private final AuthPrincipal buyer = new AuthPrincipal(id, "buyer@example.test", true, false);
+
+    @BeforeAll static void connect() throws Exception {
+        var config = new FirebaseConfig();
+        var env = new MockEnvironment();
+        env.setActiveProfiles("emulator");
+        app = config.firebaseApp(System.getenv("FIREBASE_PROJECT_ID"), "", env);
+        db = config.firestore(app);
+        assertEquals("demo-buyer", config.firebaseAuth(app).getUser("demo-buyer").getUid());
+    }
+
+    @AfterAll static void close() {
+        if (app != null) app.delete();
+    }
+
+    private static <T> List<T> race(Callable<T> task) throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var start = new CyclicBarrier(2);
+            Callable<T> run = () -> { start.await(5, TimeUnit.SECONDS); return task.call(); };
+            var first = pool.submit(run);
+            var second = pool.submit(run);
+            return List.of(first.get(45, TimeUnit.SECONDS), second.get(45, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test void lostCreationExpiresOnceAndLateEvidenceRequiresReview() throws Exception {
+        var product = db.collection("products").document(id);
+        product.create(Map.of("name", "Demo", "sizes", List.of("M"), "stockBySize", Map.of("M", 5),
+                "stock", 5, "isActive", true, "priceCentavos", 35000)).get();
+        db.collection("customers").document(id).create(Map.of("customerType", "NON_UC")).get();
+        var orders = new OrderRepository(db, "Demo");
+        ReflectionTestUtils.setField(orders, "paymentMode", PayMongoClient.Mode.PAYMONGO_TEST);
+        var body = new CreateOrderRequest(id, FulfillmentMethod.PICKUP, PaymentMethod.ONLINE_PAYMENT,
+                "Demo Buyer", "09000000000", "", "", List.of(new CreateOrderRequest.Line(id, "M", 1, 35000, 5)), id, null);
+        var results = race(() -> orders.createOrder(buyer, body, "WEB").id());
+        String orderId = results.getFirst();
+        assertEquals(orderId, results.getLast());
+        assertEquals(4L, product.get().get().getLong("stock"));
+        var hosted = new HostedRepository(db);
+        var attempts = race(() -> hosted.transact(orderId, id, true, null, null));
+        assertEquals(Set.of("CREATING", "VERIFYING"), Set.of(attempts.getFirst().status(), attempts.getLast().status()));
+        var original = attempts.stream().filter(a -> a.status().equals("CREATING")).findFirst().orElseThrow();
+        assertEquals(original.token(), hosted.transact(orderId, id, true, null, null).token());
+        assertThrows(ResponseStatusException.class, () -> new PaymentRepository(db, 30).simulatePayment(
+                buyer, orderId, new SimulatePaymentRequest(id, PaymentProvider.CARD, PaymentOutcome.SUCCESS)));
+        var order = db.collection("orders").document(orderId);
+        order.update("createdAt", Timestamp.ofTimeSecondsAndNanos(Timestamp.now().getSeconds() - 1801, 0)).get();
+        var expiry = race(() -> {
+            try { orders.expireUnpaid(orderId, id, 30); return true; }
+            catch (ResponseStatusException conflict) { return false; }
+        });
+        assertEquals(1, Collections.frequency(expiry, true));
+        assertEquals(5L, product.get().get().getLong("stock"));
+        var delayed = new PayMongoClient.Session("cs_" + id, null, null);
+        hosted.transact(orderId, id, true, original, delayed);
+        var saved = hosted.transact(orderId, id, false, null, null);
+        var paid = new PayMongoClient.Session(delayed.id(), null, "pay_" + id);
+        assertEquals("REVIEW", hosted.transact(orderId, id, false, saved, paid).status());
+        assertEquals("CANCELLED", order.get().get().getString("status"));
+        assertEquals(5L, product.get().get().getLong("stock"));
+    }
+
+    @Test void signedEventCanFindLostSessionButOnlyVerifiedPaymentCanSettle() throws Exception {
+        var order = db.collection("orders").document(id);
+        order.create(Map.of("customerId", id, "status", "PENDING", "paymentMethod", "ONLINE_PAYMENT",
+                "paymentProcessor", "PAYMONGO_TEST", "reference", id, "paymentStatus", "UNPAID",
+                "totalCentavos", 35000, "createdAt", Timestamp.now())).get();
+        var hosted = new HostedRepository(db);
+        var reserved = hosted.transact(id, id, true, null, null);
+        String event = "evt_" + id;
+        String session = "cs_" + id;
+        assertEquals(id, hosted.eventTarget(event, session, id).orderId());
+        var attempt = hosted.transact(id, id, false, null, null);
+        assertEquals("VERIFYING", attempt.status());
+        assertEquals(reserved.token(), attempt.token());
+        assertEquals("UNPAID", order.get().get().getString("paymentStatus"));
+        var evidence = new PayMongoClient.Session(session, null, "pay_" + id);
+        assertEquals("PAID", hosted.transact(id, id, false, attempt, evidence).status());
+        hosted.acknowledge(event);
+        assertNull(hosted.eventTarget(event, session, id));
+        assertEquals(session, hosted.transact(id, id, false, null, null).session());
+    }
+
+    @Test void duplicateSettlementCreatesOnePayment() throws Exception {
+        var order = db.collection("orders").document(id);
+        order.create(Map.of("customerId", id, "status", "PENDING", "paymentMethod", "ONLINE_PAYMENT",
+                "paymentProcessor", "PAYMONGO_TEST", "reference", id, "paymentStatus", "UNPAID",
+                "totalCentavos", 35000, "createdAt", Timestamp.now())).get();
+        var hosted = new HostedRepository(db);
+        var attempt = hosted.transact(id, id, true, null, null);
+        hosted.transact(id, id, true, attempt, new PayMongoClient.Session("cs_" + id, null, null));
+        var saved = hosted.transact(id, id, false, null, null);
+        var paid = new PayMongoClient.Session(saved.session(), null, "pay_" + id);
+        assertEquals(List.of("PAID", "PAID"), race(() -> hosted.transact(id, id, false, saved, paid).status()));
+        assertEquals(1, db.collection("payments").whereEqualTo("orderId", id).get().get().size());
+        assertEquals("PAID", order.get().get().getString("paymentStatus"));
+    }
+}

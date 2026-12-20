@@ -155,7 +155,7 @@ export default function OrderConfirmationPage() {
               <span className="font-medium">
                 {isCash
                   ? "Cash on pickup"
-                  : "Simulated online payment"}
+                  : order.paymentProcessor === "PAYMONGO_TEST" ? "PayMongo Test Mode" : "Simulated online payment"}
               </span>
             </div>
 
@@ -303,7 +303,7 @@ export default function OrderConfirmationPage() {
             <p className="mt-2 text-xs">
               Your online payment has not yet been
               confirmed.{" "}
-              <Link className="underline" to={"/payment/" + encodeURIComponent(order.id)}>Continue simulated payment</Link>
+              <Link className="underline" to={"/payment/" + encodeURIComponent(order.id)}>Continue payment</Link>
             </p>
 
           </div>

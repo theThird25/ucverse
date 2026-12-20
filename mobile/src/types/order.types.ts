@@ -40,6 +40,8 @@ export interface ServerOrderHistory {
 }
 
 export interface ServerOrder {
+  paymentReviewRequired?: boolean;
+  paymentProcessor?: "SIMULATED" | "PAYMONGO_TEST" | "CASH" | null;
   id: string;
   reference: string;
   customerId: string;

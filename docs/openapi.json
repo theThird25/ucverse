@@ -1,6 +1,6 @@
 {
   "info" : {
-    "description" : "Online payments are simulated. Use integer centavos and Firebase ID tokens.",
+    "description" : "Online payments use simulation or PayMongo Test Mode. Use integer centavos and Firebase ID tokens.",
     "version" : "1.0.0",
     "title" : "UCverse Merch Store"
   },
@@ -13,6 +13,28 @@
   } ],
   "components" : {
     "schemas" : {
+      "AdminPaymentController.Recovery" : {
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+  "HostedService.Result" : {
+    "properties": {
+      "checkoutUrl": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
       "AuthUserResponse" : {
         "properties" : {
           "email" : {
@@ -791,6 +813,10 @@
       },
       "OrderResponse" : {
         "properties" : {
+          "paymentReviewRequired" : { "type" : "boolean" },
+          "paymentProcessor" : {
+            "type" : "string"
+          },
           "contactNumber" : {
             "type" : "string"
           },
@@ -1259,7 +1285,7 @@
             "type" : "string"
           },
           "provider" : {
-            "enum" : [ "CASH", "GCASH", "MAYA", "CARD" ],
+            "enum" : [ "CASH", "GCASH", "MAYA", "CARD", "QR" ],
             "type" : "string"
           },
           "requestId" : {
@@ -1405,6 +1431,224 @@
     }
   },
   "paths" : {
+    "/admin/orders/{orderId}/payments/recover" : {
+      "post": {
+        "operationId": "AdminPayment_recover",
+        "parameters": [
+          {
+            "name": "orderId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymentController.Recovery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostedService.Result"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Request error"
+          }
+        },
+        "tags": [
+          "AdminPayment"
+        ],
+        "x-role": "ADMIN"
+      }
+    },
+    "/admin/orders/{orderId}/payments/reconcile" : {
+      "post": {
+        "operationId": "AdminPayment_reconcile",
+        "parameters": [
+          {
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "orderId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostedService.Result"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AdminPayment"
+        ],
+        "x-role": "ADMIN"
+      }
+    },
+    "/payments/paymongo/webhook" : {
+      "post": {
+        "operationId": "PayMongoWebhook_receive",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Paymongo-Signature",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PayMongoWebhook"
+        ],
+        "security": []
+      }
+    },
+  "/orders/{orderId}/payments/reconcile" : {
+    "post": {
+      "operationId": "Payment_reconcile",
+      "parameters": [
+        {
+          "schema": {
+            "type": "string"
+          },
+          "required": true,
+          "in": "path",
+          "name": "orderId"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostedService.Result"
+              }
+            }
+          }
+        },
+        "default": {
+          "description": "Request error",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorBody"
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "Payment"
+      ],
+      "x-role": "CUSTOMER"
+    }
+  },
+  "/orders/{orderId}/payments/hosted" : {
+    "post": {
+      "operationId": "Payment_checkout",
+      "parameters": [
+        {
+          "schema": {
+            "type": "string"
+          },
+          "required": true,
+          "in": "path",
+          "name": "orderId"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostedService.Result"
+              }
+            }
+          }
+        },
+        "default": {
+          "description": "Request error",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorBody"
+              }
+            }
+          }
+        }
+      },
+      "tags": [
+        "Payment"
+      ],
+      "x-role": "CUSTOMER"
+    }
+  },
     "/admin/categories" : {
       "get" : {
         "operationId" : "AdminCategory_getCategories",

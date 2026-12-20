@@ -48,6 +48,12 @@ export default function AdminCategoriesPage() {
   const [success, setSuccess] =
     useState("");
 
+  function reloadData() {
+    setLoading(true);
+    setError("");
+    setRevision(previous => previous + 1);
+  }
+
   const [revision, setRevision] =
     useState(0);
 
@@ -70,8 +76,6 @@ export default function AdminCategoriesPage() {
     const controller =
       new AbortController();
 
-    setLoading(true);
-    setError("");
 
     adminCategoryService
 
@@ -394,9 +398,7 @@ export default function AdminCategoriesPage() {
           type="button"
           disabled={loading || saving}
           onClick={() =>
-            setRevision(
-              (previous) => previous + 1
-            )
+            reloadData()
           }
           className="flex h-11 items-center gap-2 rounded-lg border bg-background px-4 text-sm disabled:opacity-50"
         >

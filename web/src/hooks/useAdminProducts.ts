@@ -33,31 +33,16 @@ export function useAdminProducts() {
     useState("");
 
   const refresh = useCallback(
-    async (signal?: AbortSignal) => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const result =
-          await getAdminProducts(signal);
-
-        if (!signal?.aborted) {
-          setProducts(result);
-        }
-      } catch (err) {
-        if (!signal?.aborted) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to retrieve products."
-          );
-        }
-      } finally {
-        if (!signal?.aborted) {
-          setLoading(false);
-        }
-      }
-    },
+    (signal?: AbortSignal) => getAdminProducts(signal)
+      .then(result => {
+        if (!signal?.aborted) setProducts(result);
+      })
+      .catch((err: unknown) => {
+        if (!signal?.aborted) setError(err instanceof Error ? err.message : "Unable to retrieve products.");
+      })
+      .finally(() => {
+        if (!signal?.aborted) setLoading(false);
+      }),
     []
   );
 
@@ -178,7 +163,11 @@ export function useAdminProducts() {
     loading,
     saving,
     error,
-    refresh,
+    refresh: () => {
+      setLoading(true);
+      setError("");
+      return refresh();
+    },
     createProduct,
     updateProduct,
     changeStatus,

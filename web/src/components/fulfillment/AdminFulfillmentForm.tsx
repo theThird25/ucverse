@@ -44,6 +44,16 @@ export default function AdminFulfillmentForm({
 
   } = useFulfillment(orderId);
 
+  const [today] = useState(() => new Intl.DateTimeFormat(
+    "en-CA",
+    {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }
+  ).format(new Date()));
+
   const [campus, setCampus] = useState("");
 
   const [location, setLocation] = useState("");
@@ -130,16 +140,6 @@ export default function AdminFulfillmentForm({
     status === "OUT_FOR_DELIVERY") &&
 
     paid && !confirmed;
-
-  const today = new Intl.DateTimeFormat(
-    "en-CA",
-    {
-      timeZone: "Asia/Manila",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }
-  ).format(new Date());
 
   async function handleSchedule() {
 

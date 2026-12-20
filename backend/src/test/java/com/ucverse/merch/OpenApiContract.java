@@ -66,14 +66,15 @@ final class OpenApiContract {
                     String group = handler.getBeanType().getSimpleName().replace("Controller", "");
                     op.put("tags", List.of(group));
                     op.put("operationId", group + "_" + method.getName());
-                    boolean open = path.matches("/(products|categories|psgc)(/.*)?");
+                    boolean webhook = path.equals("/payments/paymongo/webhook");
+                    boolean open = webhook || path.matches("/(products|categories|psgc)(/.*)?");
                     if (open) op.put("security", List.of());
                     else op.put("x-role", path.startsWith("/admin") ? "ADMIN" :
                             path.equals("/auth/me") ? "AUTHENTICATED" : "CUSTOMER");
                     List<Object> params = new ArrayList<>();
                     for (Parameter p : method.getParameters()) {
                         if (p.isAnnotationPresent(RequestBody.class)) {
-                            op.put("requestBody", of("required", true, "content", content(schema(p.getParameterizedType()))));
+                            op.put("requestBody", of("required", true, "content", content(webhook ? of("type", "object") : schema(p.getParameterizedType()))));
                         } else if (p.isAnnotationPresent(PathVariable.class)) {
                             params.add(of("in", "path", "name", p.getName(), "required", true, "schema", schema(p.getType())));
                         } else if (p.isAnnotationPresent(RequestParam.class)) {
@@ -81,7 +82,9 @@ final class OpenApiContract {
                             params.add(of("in", "query", "name", p.getName(), "schema", schema(p.getType()),
                                     "required", q.required() && ValueConstants.DEFAULT_NONE.equals(q.defaultValue())));
                         } else if (p.isAnnotationPresent(RequestHeader.class)) {
-                            params.add(of("in", "header", "name", p.getAnnotation(RequestHeader.class).value(),
+                            if (webhook) params.add(of("in", "header", "name", "Paymongo-Signature",
+                                    "required", true, "schema", of("type", "string")));
+                            else params.add(of("in", "header", "name", p.getAnnotation(RequestHeader.class).value(),
                                     "schema", of("type", "string", "enum", List.of("WEB", "IOS", "ANDROID"))));
                         }
                     }
@@ -100,7 +103,7 @@ final class OpenApiContract {
             }
         });
         var spec = of("openapi", "3.1.0", "info", of("title", "UCverse Merch Store", "version", "1.0.0",
-                "description", "Online payments are simulated. Use integer centavos and Firebase ID tokens."),
+                "description", "Online payments use simulation or PayMongo Test Mode. Use integer centavos and Firebase ID tokens."),
                 "servers", List.of(of("url", "/api/v1")), "paths", paths,
                 "security", List.of(of("firebase", List.of())),
                 "components", of("schemas", schemas, "securitySchemes",

@@ -1,3 +1,5 @@
+import { demoQr } from "../../../../shared/src/demoQr";
+import { checkoutDestination, hostedMessage } from "../../../../shared/src/hosted";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -11,6 +13,7 @@ import {
   CircleCheck,
   CreditCard,
   LoaderCircle,
+  QrCode,
   Smartphone,
   Wallet,
 } from "lucide-react";
@@ -32,6 +35,7 @@ import type {
 } from "@/types/payment.types";
 
 const providers = [
+  { value: "QR", label: "Demo QR", icon: QrCode },
   {
     value: "GCASH",
     label: "GCash",
@@ -97,17 +101,8 @@ function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
   useEffect(() => {
     if (authLoading) return;
 
-    if (!userId || !orderId) {
-      setOrder(null);
-      setLoading(false);
-      return;
-    }
-
+    if (!userId || !orderId) return;
     let active = true;
-
-    setLoading(true);
-    setOrder(null);
-    setError("");
 
     orderService
       .getOrder(orderId)
@@ -227,7 +222,7 @@ function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
     }
   }
 
-  if (authLoading || loading) {
+  if (authLoading || (userId && orderId && loading)) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <LoaderCircle className="size-8 animate-spin" />
@@ -269,6 +264,51 @@ function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
         >
           My orders
         </Link>
+      </section>
+    );
+  }
+
+  if (order.paymentProcessor === "PAYMONGO_TEST") {
+    const id = order.id;
+    async function hosted(open: boolean) {
+      if (processingRef.current) return;
+      processingRef.current = true;
+      setProcessing(true);
+      setError("");
+      try {
+        const result = await paymentService.hosted(id, open);
+        if (!mounted.current) return;
+        if (result.status === "PAID") {
+          openConfirmation(await orderService.getOrder(id));
+        } else if (open && result.status === "PENDING") {
+          window.location.assign(checkoutDestination(result));
+        } else {
+          setError(hostedMessage(result.status));
+        }
+      } catch {
+        setError(hostedMessage("VERIFYING"));
+      } finally {
+        processingRef.current = false;
+        setProcessing(false);
+      }
+    }
+    return (
+      <section className="mx-auto grid max-w-md gap-5 px-6 py-20">
+        <p className="eyebrow">PayMongo - Test Mode</p>
+        <h1 className="text-2xl font-bold">Online test payment</h1>
+        <div className="rounded-xl border bg-card p-5">
+          <p className="break-all">{order.reference}</p>
+          <p className="my-2 text-3xl font-bold">{formatPrice(order.totalCentavos)}</p>
+          <p>{order.paymentStatus} / {order.status}</p>
+        </div>
+        <p>Enter test details only on PayMongo. After returning, reopen this order and check payment.</p>
+        <button className="rounded-lg bg-primary p-3 text-primary-foreground disabled:opacity-50"
+          disabled={processing || order.status !== "PENDING" || order.paymentStatus === "PAID" || order.paymentReviewRequired}
+          onClick={() => hosted(true)}>Open or resume checkout</button>
+        <button className="rounded-lg border p-3" disabled={processing} onClick={() => hosted(false)}>Check payment</button>
+        <p role="status">{processing ? "Contacting PayMongo..." : error ||
+          (order.paymentReviewRequired ? hostedMessage("VERIFYING") : "")}</p>
+        <Link className="underline" to="/account/orders">My orders</Link>
       </section>
     );
   }
@@ -372,6 +412,7 @@ function PaymentAttempt({ orderId }: { orderId: string | undefined }) {
 
               <div className="space-y-3">
 
+                {provider === "QR" && <img src={demoQr} alt="UCVERSE DEMO ONLY ? scanning does not pay" width={232} height={232} />}
                 {providers.map((method) => {
 
                   const Icon = method.icon;

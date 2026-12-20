@@ -51,6 +51,7 @@ export function useAdminDashboard() {
 
   const refresh = useCallback(() => {
 
+    setState(previous => ({ ...previous, loading: true, error: "" }));
     setRevision(
       (previous) => previous + 1
     );
@@ -59,43 +60,12 @@ export function useAdminDashboard() {
 
   useEffect(() => {
 
-    if (!uid) {
-
-      setState({
-
-        owner: "",
-
-        data: null,
-
-        loading: false,
-
-        error: "",
-
-      });
-
-      return;
-
-    }
+    if (!uid) return;
 
     let active = true;
 
     const controller =
       new AbortController();
-
-    setState((previous) => ({
-
-      owner: uid,
-
-      data:
-        previous.owner === uid
-          ? previous.data
-          : null,
-
-      loading: true,
-
-      error: "",
-
-    }));
 
     dashboardService
 
@@ -132,7 +102,7 @@ export function useAdminDashboard() {
 
         setState((previous) => ({
 
-          ...previous,
+          data: previous.owner === uid ? previous.data : null,
 
           owner: uid,
 

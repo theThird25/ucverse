@@ -1,3 +1,4 @@
+import { CurrentYear } from "@/components/common/CurrentYear";
 
 import { Link } from "react-router-dom";
 
@@ -121,7 +122,7 @@ export default function Footer() {
         <div className="mt-14 flex flex-wrap items-center justify-between gap-5 border-t border-white/10 pt-6">
 
           <p className="text-xs text-neutral-500">
-            © {new Date().getFullYear()} UCverse.
+            © <CurrentYear /> UCverse.
             All rights reserved.
           </p>
 

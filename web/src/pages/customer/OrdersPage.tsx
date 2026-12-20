@@ -63,6 +63,11 @@ export default function OrdersPage() {
   const { user } = useAuth();
 
   const userId = user?.uid;
+  return <OrdersContent key={userId} />;
+}
+
+function OrdersContent() {
+  const userId = useAuth().user?.uid;
 
   const [orders, setOrders] =
     useState<ServerOrder[]>([]);
@@ -72,22 +77,20 @@ export default function OrdersPage() {
       "All orders"
     );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState("");
+  function reloadData() {
+    setLoading(true);
+    setError("");
+    setOrders([]);
+    setRefresh(previous => previous + 1);
+  }
+
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    if (!userId) {
-      setOrders([]);
-      setLoading(false);
-      return;
-    }
-
+    if (!userId) return;
     let active = true;
-
-    setOrders([]);
-    setLoading(true);
-    setError("");
 
     orderService
       .getOrders()
@@ -169,9 +172,7 @@ export default function OrdersPage() {
             type="button"
             disabled={loading}
             onClick={() =>
-              setRefresh(
-                (previous) => previous + 1
-              )
+              reloadData()
             }
             aria-label="Refresh orders"
             className="rounded-lg border p-2"
@@ -356,7 +357,7 @@ export default function OrdersPage() {
                     {canPay && (
                       <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                         Your online payment is incomplete.
-                        Continue to the simulated payment
+                        Continue to the payment
                         gateway before the order expires.
                       </div>
                     )}

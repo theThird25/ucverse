@@ -28,6 +28,8 @@ import com.ucverse.merch.service.OrderLifecycle;
 
 @Repository
 public class OrderRepository {
+    @org.springframework.beans.factory.annotation.Value("${APP_PAYMENT_MODE:SIMULATED}")
+    private com.ucverse.merch.service.PayMongoClient.Mode paymentMode;
 
     private final Firestore firestore;
 
@@ -429,6 +431,8 @@ public class OrderRepository {
                         Map<String, Object> data = new HashMap<>();
 
                         data.put("reference", reference);
+                        data.put("paymentProcessor", request.paymentMethod() == PaymentMethod.ONLINE_PAYMENT
+                                ? paymentMode.name() : "CASH");
 
                         data.put("customerId", uid);
                         data.put("platform", platform);
@@ -846,6 +850,10 @@ public class OrderRepository {
 
                 if ("CANCELLED".equals(nextStatus)) {
 
+                    if ("PAYMONGO_TEST".equals(order.getString("paymentProcessor"))
+                            && Boolean.TRUE.equals(order.getBoolean("hostedAttemptStarted"))) {
+                        updates.put("paymentReviewRequired", true);
+                    }
                     restoreInventory(
                             transaction,
                             order,

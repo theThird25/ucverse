@@ -5,6 +5,12 @@ UCverse is a university merchandise e-commerce
 platform designed for students, customers and
 university administrators.
 
+## Isolated development and payment acceptance
+
+Start with [manual acceptance](docs/MANUAL_ACCEPTANCE.md) before running any Firebase-backed payment checks. The local helper uses a demo project, the Authentication and Firestore emulators, and loopback servers. It does not require a service-account file. The regular development profile below has different credentials and can access remote data.
+
+The default online processor is the simulator. [PayMongo Test Mode](docs/PAYMONGO_TEST.md) requires a private backend key and defaults to cards. The original order retains its processor and deadline across retries.
+
 ## Project Structure
 
 - web/ - React web application
@@ -113,7 +119,7 @@ Set-Location "$HOME\ucverse\mobile"
 npx expo start
 ```
 
-Use a trusted shared Wi-Fi network. Compare ipconfig with mobile/.env before startup. The checked LAN endpoints were http://192.168.55.95:8080/api/v1 and http://192.168.55.95:5173. Update both public URLs and restart Metro if the computer IP changes. Check the first URL with /products appended and the second URL from the phone browser. Localhost targets the phone. Network isolation or blocked ports can prevent access to the API, Vite or Metro (normally 8081).
+Use a trusted shared Wi-Fi network. Compare ipconfig with mobile/.env before startup. Update both public URLs and restart Metro if the computer IP changes. Check the first URL with /products appended and the second URL from the phone browser. Localhost targets the phone. Network isolation or blocked ports can prevent access to the API, Vite or Metro (normally 8081).
 
 Scan Metro's QR code with an Expo Go client supporting SDK 58. The installed Firebase JS SDK, Expo Crypto, AsyncStorage, SVG, navigation and animation dependencies indicate Expo Go should work without a custom development build. Native execution still needs a device check. Keep service account credentials exclusively on the backend.
 
@@ -131,7 +137,7 @@ From a second terminal, check /products, /categories and /psgc/regions under htt
 
 Use the existing Firebase sign-in page. The web admin dashboard requires the Firebase admin claim. The demo utility defines admin@ucverse.example, verified@ucverse.example, pending@ucverse.example and customer@ucverse.example. These are intended test identities. Their presence in the configured project has not been checked. Keep UCVERSE_DEMO_PASSWORD private. Inspect tools/seed-demo.cjs and confirm the intended project before any database writes. Ordinary startup requires no reset.
 
-Customer carts persist on the device. Spring Boot checks orders against Firestore, computes totals in centavos and handles inventory. Online payments use the internal GCash, Maya and card simulator. No external gateway or payment credentials are used. Cash requires campus pickup and administrator confirmation.
+Customer carts persist on the device. Spring Boot checks orders against Firestore, computes totals in centavos and handles inventory. Online payments default to the internal GCash, Maya and card simulator. See [hosted card testing](docs/PAYMONGO_TEST.md) for the optional PayMongo test configuration. Cash requires campus pickup and administrator confirmation.
 
 See [implementation progress and acceptance checks](docs/IMPLEMENTATION_PROGRESS.md). Keep private keys, credentials and environment files out of version control.
 

@@ -93,32 +93,17 @@ export default function AdminProductsPage() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  async function loadCategories(
-    signal?: AbortSignal
-  ) {
-    setCategoryLoading(true);
-    setCategoryError("");
-
-    try {
-      const result =
-        await getAdminCategories(signal);
-
-      if (!signal?.aborted) {
-        setCategories(result);
-      }
-    } catch (err) {
-      if (!signal?.aborted) {
-        setCategoryError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load categories."
-        );
-      }
-    } finally {
-      if (!signal?.aborted) {
-        setCategoryLoading(false);
-      }
-    }
+  function loadCategories(signal?: AbortSignal) {
+    return getAdminCategories(signal)
+      .then(result => {
+        if (!signal?.aborted) setCategories(result);
+      })
+      .catch((err: unknown) => {
+        if (!signal?.aborted) setCategoryError(err instanceof Error ? err.message : "Unable to load categories.");
+      })
+      .finally(() => {
+        if (!signal?.aborted) setCategoryLoading(false);
+      });
   }
 
   useEffect(() => {
@@ -261,6 +246,8 @@ export default function AdminProductsPage() {
     setError("");
     setNotice("");
     void refresh();
+    setCategoryLoading(true);
+    setCategoryError("");
     void loadCategories();
   }
 

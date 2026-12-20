@@ -45,6 +45,8 @@ public record OrderResponse(
     String paymentStatus,
 
     String paymentMethod,
+    String paymentProcessor,
+    boolean paymentReviewRequired,
 
     String fulfillmentMethod,
 
@@ -186,6 +188,8 @@ public record OrderResponse(
             document.getString("paymentStatus"),
 
             document.getString("paymentMethod"),
+            document.getString("paymentProcessor"),
+            Boolean.TRUE.equals(document.getBoolean("paymentReviewRequired")),
 
             document.getString("fulfillmentMethod"),
 

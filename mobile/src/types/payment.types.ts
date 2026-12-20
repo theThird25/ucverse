@@ -2,12 +2,14 @@ export type PaymentProvider =
   | "CASH"
   | "GCASH"
   | "MAYA"
-  | "CARD";
+  | "CARD"
+  | "QR";
 
 export type OnlinePaymentProvider =
   | "GCASH"
   | "MAYA"
-  | "CARD";
+  | "CARD"
+  | "QR";
 
 export type PaymentOutcome =
   | "SUCCESS"

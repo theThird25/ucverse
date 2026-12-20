@@ -17,10 +17,15 @@ public class PaymentExpirationService {
     private static final Logger logger = LoggerFactory.getLogger(
             PaymentExpirationService.class);
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private HostedService hosted;
+
     private final Firestore firestore;
     private final OrderRepository orderRepository;
     private final long expirationMinutes;
     private final boolean simulationEnabled;
+    @Value("${APP_PAYMENT_MODE:SIMULATED}")
+    private PayMongoClient.Mode mode;
 
     public PaymentExpirationService(
             Firestore firestore,
@@ -45,7 +50,7 @@ public class PaymentExpirationService {
     @Scheduled(fixedDelay = 60000)
     public void expireUnpaidOrders() {
 
-        if (!simulationEnabled) {
+        if (!simulationEnabled && mode != PayMongoClient.Mode.PAYMONGO_TEST) {
             return;
         }
 
@@ -95,12 +100,14 @@ public class PaymentExpirationService {
                     continue;
                 }
 
-                if (!expired(createdAt, now, expirationMinutes)) {
-                    continue;
+                // Release stock independently of the gateway, including after lost creates.
+                if (expired(createdAt, now, expirationMinutes)) {
+                    orderRepository.expireUnpaid(order.getId(), customerId, expirationMinutes);
+                } else if ("PAYMONGO_TEST".equals(order.getString("paymentProcessor"))
+                        && Boolean.TRUE.equals(order.getBoolean("hostedAttemptStarted"))
+                        && !Boolean.TRUE.equals(order.getBoolean("paymentReviewRequired"))) {
+                    hosted.processOrder(customerId, order.getId(), false);
                 }
-
-                orderRepository.expireUnpaid(order.getId(), customerId, expirationMinutes);
-                logger.info("Expired unpaid order: {}", order.getId());
             } catch (RuntimeException exception) {
                 logger.warn("Unable to expire order {}", order.getId());
             }

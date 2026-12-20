@@ -1,3 +1,6 @@
+import { demoQr } from "../../../../shared/src/demoQr";
+import { Image, Linking } from "react-native";
+import { checkoutDestination, hostedMessage } from "../../../../shared/src/hosted";
 import { useForegroundRefresh } from "@/hooks/useForegroundRefresh";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -69,6 +72,9 @@ const PROVIDERS: {
   color: string;
 }[] = [
   {
+    id: "QR", name: "Demo QR", description: "Scanning does not pay", color: "#142B52",
+  },
+  {
     id: "GCASH",
     name: "GCash",
     description: "Mobile wallet simulation",
@@ -129,6 +135,8 @@ export default function SimulatedPaymentScreen({
     !!uid &&
     uid === currentOrder.customerId;
 
+  const returningFromCheckout = useRef(false);
+
   useForegroundRefresh(() => {
     if (!submittingRef.current) setRevision(value => value + 1);
   });
@@ -141,6 +149,15 @@ export default function SimulatedPaymentScreen({
       setError("");
 
       try {
+        if (returningFromCheckout.current) {
+          returningFromCheckout.current = false;
+          try {
+            const result = await paymentService.hosted(order.id, false);
+            if (!controller.signal.aborted) setMessage(hostedMessage(result.status));
+          } catch {
+            if (!controller.signal.aborted) setMessage(hostedMessage("VERIFYING"));
+          }
+        }
         const latest =
           await orderService.getOrder(
             order.id,
@@ -378,6 +395,56 @@ export default function SimulatedPaymentScreen({
     );
   }
 
+  if (currentOrder.paymentProcessor === "PAYMONGO_TEST") {
+    const id = currentOrder.id;
+    async function hosted(open: boolean) {
+      if (submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
+      setError("");
+      try {
+        const result = await paymentService.hosted(id, open);
+        if (result.status === "PAID") {
+          onPaymentComplete(await orderService.getOrder(id));
+        } else if (open && result.status === "PENDING") {
+          returningFromCheckout.current = true;
+          await Linking.openURL(checkoutDestination(result));
+        } else {
+          setError(hostedMessage(result.status));
+        }
+      } catch {
+        setError(hostedMessage("VERIFYING"));
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    }
+    return (
+      <ScrollView contentContainerClassName="grow justify-center gap-4 bg-background p-6">
+        <Text accessibilityRole="header" className="text-xl font-bold">PayMongo - Test Mode</Text>
+        <Card className="gap-2 p-5">
+          <Text>{currentOrder.reference} - Online test payment</Text>
+          <Text className="text-3xl font-bold">{formatMoney(currentOrder.totalCentavos)}</Text>
+          <Text>{currentOrder.paymentStatus} / {currentOrder.status}</Text>
+        </Card>
+        <Text>Enter test details only on PayMongo. Return to UCverse to check payment.</Text>
+        {paid ? (
+          <Button onPress={() => onPaymentComplete(currentOrder)}><Text>View confirmation</Text></Button>
+        ) : (
+          <>
+            <Button disabled={submitting || !canPay || currentOrder.paymentReviewRequired} onPress={() => hosted(true)}>
+              <Text>Open or resume checkout</Text>
+            </Button>
+            <Button variant="outline" disabled={submitting} onPress={() => hosted(false)}><Text>Check payment</Text></Button>
+          </>
+        )}
+        <Text accessibilityLiveRegion="polite">{submitting ? "Contacting PayMongo..." : error || message ||
+          (currentOrder.paymentReviewRequired ? hostedMessage("VERIFYING") : "")}</Text>
+        <Button variant="outline" disabled={submitting} onPress={() => onBack(currentOrder)}><Text>Back to order</Text></Button>
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView
       className="flex-1 bg-background"
@@ -519,6 +586,7 @@ export default function SimulatedPaymentScreen({
               Select payment method
             </Text>
 
+            {provider === "QR" && <Image accessibilityLabel="UCVERSE DEMO ONLY" source={{ uri: demoQr }} style={{ width: 232, height: 232 }} />}
             {PROVIDERS.map((item) => (
               <Pressable
                 key={item.id}

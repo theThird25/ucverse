@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ export default function PersonalInformationStep() {
     formState: { errors },
   } = useFormContext<RegisterFormValues>();
 
+  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
   const gender = watch("gender");
 
   return (
@@ -174,7 +176,7 @@ export default function PersonalInformationStep() {
           type="date"
           lang="en-US"
           autoComplete="bday"
-          max={new Date().toLocaleDateString("en-CA")}
+          max={today}
           className={inputClass}
           {...register("dateOfBirth")}
         />

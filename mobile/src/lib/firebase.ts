@@ -5,6 +5,7 @@ import {
 } from "firebase/app";
 
 import {
+    connectAuthEmulator,
     getAuth,
     initializeAuth,
 } from "firebase/auth";
@@ -14,9 +15,9 @@ import { getReactNativePersistence } from "firebase/auth";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { FIREBASE_CONFIG } from "@/lib/config";
+import { FIREBASE_CONFIG, local } from "@/lib/config";
 
-const app =
+const app = local ? initializeApp(local.firebase, local.firebase.projectId) :
   getApps().length > 0
     ? getApp()
     : initializeApp(FIREBASE_CONFIG);
@@ -45,5 +46,7 @@ function createAuth() {
 }
 
 export const auth = createAuth();
+
+if (local && !auth.emulatorConfig) connectAuthEmulator(auth, local.authUrl);
 
 export default app;

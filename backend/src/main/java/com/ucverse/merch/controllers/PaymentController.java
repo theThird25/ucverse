@@ -20,6 +20,21 @@ import com.ucverse.merch.service.PaymentService;
 @PreAuthorize("hasRole('CUSTOMER')")
 public class PaymentController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ucverse.merch.service.HostedService hosted;
+
+    @PostMapping("/hosted")
+    public com.ucverse.merch.service.HostedService.Result checkout(
+            @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId) {
+        return hosted.process(user, orderId, true);
+    }
+
+    @PostMapping("/reconcile")
+    public com.ucverse.merch.service.HostedService.Result reconcile(
+            @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId) {
+        return hosted.process(user, orderId, false);
+    }
+
     private final PaymentService service;
 
     public PaymentController(

@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -146,7 +146,7 @@ function ProfileContent({
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     formState: {
       errors,
       isSubmitting,
@@ -166,7 +166,7 @@ function ProfileContent({
     },
   });
 
-  const gender = watch("gender");
+  const gender = useWatch({ control, name: "gender" });
 
   function startEditing() {
     reset({

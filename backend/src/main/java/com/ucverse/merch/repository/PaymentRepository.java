@@ -206,6 +206,9 @@ public class PaymentRepository {
                         throw notFound("Order not found.");
                     }
                     if (!simulated && !principal.admin()) throw forbidden("Administrator access required.");
+                    String processor = order.getString("paymentProcessor");
+                    if (simulated && processor != null && !"SIMULATED".equals(processor))
+                        throw conflict("This order requires hosted payment.");
                     if (existing.exists()) return existingPaymentId(existing, fingerprint);
 
                     if (simulated) {

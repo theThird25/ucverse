@@ -1,3 +1,4 @@
+import { CurrentYear } from "@/components/common/CurrentYear";
 
 import {
   Link,
@@ -96,7 +97,7 @@ export default function CheckoutLayout() {
           </Link>
 
           <span>
-            © {new Date().getFullYear()} UCverse.
+            © <CurrentYear /> UCverse.
           </span>
 
           <div className="flex gap-5">

@@ -60,6 +60,8 @@ public class SecurityConfig {
                                                                 "/actuator/health")
                                                 .permitAll()
 
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/payments/paymongo/webhook").permitAll()
+
                                                 // Public product catalogue
 
                                                 .requestMatchers(

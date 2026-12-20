@@ -5,6 +5,7 @@ public enum PaymentProvider {
     CASH,
     GCASH,
     MAYA,
-    CARD
+    CARD,
+    QR
 
 }

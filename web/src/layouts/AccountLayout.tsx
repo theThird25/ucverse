@@ -1,3 +1,4 @@
+import { CurrentYear } from "@/components/common/CurrentYear";
 import { useState } from "react";
 
 import {
@@ -289,7 +290,7 @@ export default function AccountLayout() {
 
               <span>
 
-                © {new Date().getFullYear()} UCverse.
+                © <CurrentYear /> UCverse.
 
               </span>
 

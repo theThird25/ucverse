@@ -1,3 +1,9 @@
+import { emulatorSettings } from "../../../shared/src/emulator";
+
+export const local = emulatorSettings(
+  process.env.EXPO_PUBLIC_EMULATOR_PROJECT, process.env.EXPO_PUBLIC_EMULATOR_HOST
+);
+
 function requireValue(
   value: string | undefined,
   name: string
@@ -15,17 +21,17 @@ function requireValue(
   return value.trim();
 }
 
-export const API_URL = requireValue(
+export const API_URL = local?.apiUrl ?? requireValue(
   process.env.EXPO_PUBLIC_API_URL,
   "EXPO_PUBLIC_API_URL"
 ).replace(/\/+$/, "");
 
-export const WEB_URL = requireValue(
+export const WEB_URL = local?.webUrl ?? requireValue(
   process.env.EXPO_PUBLIC_WEB_URL,
   "EXPO_PUBLIC_WEB_URL"
 ).replace(/\/+$/, "");
 
-export const FIREBASE_CONFIG = {
+export const FIREBASE_CONFIG = local?.firebase ?? {
   apiKey: requireValue(
     process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
     "EXPO_PUBLIC_FIREBASE_API_KEY"

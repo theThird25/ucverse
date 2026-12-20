@@ -34,13 +34,17 @@ export default function AdminVerificationPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  function reloadData() {
+    setLoading(true);
+    setError("");
+    setRefresh(previous => previous + 1);
+  }
+
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    setLoading(true);
-    setError("");
 
     verificationService
       .getAll(controller.signal)
@@ -195,7 +199,7 @@ export default function AdminVerificationPage() {
         <button
           type="button"
           disabled={loading || saving}
-          onClick={() => setRefresh((value) => value + 1)}
+          onClick={() => reloadData()}
           className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm"
         >
           <RefreshCw className="size-4" />

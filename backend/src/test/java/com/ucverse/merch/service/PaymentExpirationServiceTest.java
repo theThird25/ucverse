@@ -23,6 +23,8 @@ class PaymentExpirationServiceTest {
         when(malformed.getTimestamp("createdAt")).thenThrow(ClassCastException.class);
         when(due.getId()).thenReturn("due");
         when(due.getTimestamp("createdAt")).thenReturn(Timestamp.ofTimeSecondsAndNanos(100, 0));
+        when(due.getString("paymentProcessor")).thenReturn("PAYMONGO_TEST");
+        when(due.getBoolean("hostedAttemptStarted")).thenReturn(true);
         service.expirePending(List.of(malformed, due), Timestamp.ofTimeSecondsAndNanos(1900, 0));
         verify(repository).expireUnpaid("due", "customer", 30);
         verifyNoMoreInteractions(repository);

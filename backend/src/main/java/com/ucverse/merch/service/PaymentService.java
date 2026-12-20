@@ -44,11 +44,12 @@ public class PaymentService {
 
         if (request.provider() != PaymentProvider.GCASH
                 && request.provider() != PaymentProvider.MAYA
+                && request.provider() != PaymentProvider.QR
                 && request.provider() != PaymentProvider.CARD) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Select GCash, Maya or Card.");
+                    "Select GCash, Maya, QR or Card.");
         }
 
         return repository.simulatePayment(

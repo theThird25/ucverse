@@ -1,10 +1,7 @@
 import { withRequestTimeout } from "./request-timeout";
 import { auth } from "@/lib/firebase";
 
-const API_URL = (
-  import.meta.env.VITE_API_URL ||
-  "http://localhost:8080/api/v1"
-).replace(/\/+$/, "");
+import { API_URL } from "@/lib/runtime";
 
 export class ApiError extends Error {
   readonly status: number;

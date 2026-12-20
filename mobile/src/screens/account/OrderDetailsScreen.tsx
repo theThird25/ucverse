@@ -573,7 +573,7 @@ export default function OrderDetailsScreen({
         <Text className="font-semibold">
           {order.paymentMethod === "CASH_ON_PICKUP"
             ? "Cash on pickup"
-            : "Online payment (simulated)"}
+            : order.paymentProcessor === "PAYMONGO_TEST" ? "PayMongo Test Mode" : "Online payment (simulated)"}
         </Text>
 
         <PaymentStatusBadge

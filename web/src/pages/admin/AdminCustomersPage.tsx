@@ -698,6 +698,12 @@ export default function AdminCustomersPage() {
   const [selectedId, setSelectedId] =
     useState<string | null>(null);
 
+  function reloadData() {
+    setLoading(true);
+    setError("");
+    setRevision(previous => previous + 1);
+  }
+
   const [revision, setRevision] =
     useState(0);
 
@@ -711,9 +717,6 @@ export default function AdminCustomersPage() {
     const controller =
       new AbortController();
 
-    setLoading(true);
-
-    setError("");
 
     Promise.all([
 
@@ -936,9 +939,7 @@ export default function AdminCustomersPage() {
 
   function refresh() {
 
-    setRevision(
-      (previous) => previous + 1
-    );
+    reloadData();
 
   }
 

@@ -1,3 +1,4 @@
+import { CurrentYear } from "@/components/common/CurrentYear";
 
 import { Link, Outlet, useLocation } from "react-router-dom";
 
@@ -169,7 +170,7 @@ export default function AuthLayout() {
         <div className="page-container flex flex-wrap items-center justify-between gap-4 py-6 text-xs text-muted-foreground">
 
           <span>
-            © {new Date().getFullYear()} UCverse.
+            © <CurrentYear /> UCverse.
           </span>
 
           <div className="flex flex-wrap gap-6">

@@ -1,5 +1,5 @@
+import { AuthContext } from "@/context/auth-context";
 import {
-  createContext,
   useEffect,
   useState,
 } from "react";
@@ -25,23 +25,6 @@ import {
 import type {
   AuthUser,
 } from "@/types/auth.types";
-
-interface AuthContextValue {
-  user: AuthUser | null;
-
-  loading: boolean;
-
-  error: string | null;
-
-  logout: () => Promise<void>;
-
-  refreshUser: () => Promise<void>;
-}
-
-export const AuthContext =
-  createContext<AuthContextValue | undefined>(
-    undefined
-  );
 
 export function AuthProvider({
   children,

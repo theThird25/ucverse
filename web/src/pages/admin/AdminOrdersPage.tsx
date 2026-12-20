@@ -93,6 +93,12 @@ export default function AdminOrdersPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  function reloadData() {
+    setLoading(true);
+    setError("");
+    setRefresh(previous => previous + 1);
+  }
+
   const [refresh, setRefresh] = useState(0);
 
   const [search, setSearch] = useState("");
@@ -118,8 +124,6 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     let active = true;
 
-    setLoading(true);
-    setError("");
 
     orderService
       .getAdminOrders()
@@ -274,7 +278,7 @@ export default function AdminOrdersPage() {
           type="button"
           disabled={loading}
           onClick={() =>
-            setRefresh((previous) => previous + 1)
+            reloadData()
           }
           className="flex items-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-medium"
         >
@@ -614,11 +618,18 @@ function AdminOrderDetails({
   const [payments, setPayments] =
     useState<PaymentTransaction[]>([]);
 
+  const [sessionId, setSessionId] = useState("");
   const [paymentLoading, setPaymentLoading] =
     useState(true);
 
   const [paymentError, setPaymentError] =
     useState("");
+
+  function reloadPayments() {
+    setPaymentLoading(true);
+    setPaymentError("");
+    setPaymentRefresh(previous => previous + 1);
+  }
 
   const [paymentRefresh, setPaymentRefresh] =
     useState(0);
@@ -642,8 +653,6 @@ function AdminOrderDetails({
   useEffect(() => {
     let active = true;
 
-    setPaymentLoading(true);
-    setPaymentError("");
 
     paymentService
       .getAdminOrderPayments(orderId)
@@ -779,9 +788,7 @@ function AdminOrderDetails({
 
       onUpdated(updatedOrder);
 
-      setPaymentRefresh(
-        (previous) => previous + 1
-      );
+      reloadPayments();
 
       setNotice(
         "Cash payment confirmed successfully."
@@ -1018,6 +1025,38 @@ function AdminOrderDetails({
         <h3 className="font-bold">
           Payment records
         </h3>
+          {order.paymentReviewRequired && (
+            <label className="block text-sm text-amber-800">
+              Review the original reference in PayMongo Test Mode. Never collect another payment.
+              <input type="text" autoComplete="off" value={sessionId} maxLength={103}
+                className="my-2 block w-full rounded-lg border p-2"
+                placeholder="Optional checkout session ID for recovery"
+                onChange={event => setSessionId(event.target.value.trim())} />
+            </label>
+          )}
+          {order.paymentProcessor === "PAYMONGO_TEST" && (
+            <button type="button" className="ml-4 text-sm underline" disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                setError("");
+                setNotice("");
+                try {
+                  const result = sessionId && order.paymentReviewRequired
+                    ? await paymentService.recoverHosted(order.id, sessionId)
+                    : await paymentService.reconcileHosted(order.id);
+                  setSessionId("");
+                  onUpdated(await orderService.getAdminOrder(order.id));
+                  reloadPayments();
+                  setNotice("PayMongo test status - " + result.status);
+                } catch {
+                  setError("No verifiable hosted session. Check the test dashboard.");
+                } finally {
+                  setSaving(false);
+                }
+              }}>
+              {sessionId && order.paymentReviewRequired ? "Verify original session" : "Check PayMongo"}
+            </button>
+          )}
 
         {paymentLoading ? (
           <LoaderCircle className="size-5 animate-spin" />
@@ -1030,9 +1069,7 @@ function AdminOrderDetails({
             <button
               type="button"
               onClick={() =>
-                setPaymentRefresh(
-                  (previous) => previous + 1
-                )
+                reloadPayments()
               }
               className="rounded-lg border px-3 py-2 text-xs"
             >

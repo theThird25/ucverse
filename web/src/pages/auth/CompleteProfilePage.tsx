@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 
@@ -62,7 +62,7 @@ export default function CompleteProfilePage({
     register,
     control,
     handleSubmit,
-    watch,
+
     formState: {
       errors,
       isSubmitting,
@@ -98,7 +98,7 @@ export default function CompleteProfilePage({
     },
   });
 
-  const gender = watch("gender");
+  const gender = useWatch({ control, name: "gender" });
 
   const [student, setStudent] = useState(false);
   const [studentNumber, setStudentNumber] = useState("");

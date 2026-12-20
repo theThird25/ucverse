@@ -20,6 +20,25 @@ import com.ucverse.merch.service.PaymentService;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminPaymentController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ucverse.merch.service.HostedService hosted;
+
+    @PostMapping("/orders/{orderId}/payments/reconcile")
+    public com.ucverse.merch.service.HostedService.Result reconcile(
+            @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId) {
+        return hosted.adminCheck(user, orderId);
+    }
+
+    public record Recovery(@jakarta.validation.constraints.NotNull
+            @jakarta.validation.constraints.Pattern(regexp = "cs_[A-Za-z0-9]{1,100}") String sessionId) {}
+
+    @PostMapping("/orders/{orderId}/payments/recover")
+    public com.ucverse.merch.service.HostedService.Result recover(
+            @AuthenticationPrincipal AuthPrincipal user, @PathVariable String orderId,
+            @Valid @RequestBody Recovery request) {
+        return hosted.adminRecover(user, orderId, request.sessionId());
+    }
+
     private final PaymentService service;
 
     public AdminPaymentController(

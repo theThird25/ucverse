@@ -1,5 +1,5 @@
+import { CartContext } from "@/context/cart-context";
 import {
-  createContext,
   useEffect,
   useRef,
   useState,
@@ -13,7 +13,6 @@ import {
 } from "@/lib/product-stock";
 
 import type {
-  CartContextType,
   CartItem,
 } from "@/types/cart.types";
 
@@ -26,11 +25,6 @@ import { remainingCart } from "../../../shared/src/utils/cart";
 const STORAGE_KEY = "ucverse-cart";
 
 const MAX_ITEM_QUANTITY = 99;
-
-export const CartContext =
-  createContext<CartContextType | undefined>(
-    undefined
-  );
 
 function isSameItem(
   item: CartItem,

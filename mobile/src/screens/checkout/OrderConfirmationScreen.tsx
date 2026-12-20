@@ -138,7 +138,7 @@ export default function OrderConfirmationScreen({
         </Text>
         <Text>{order.customerEmail}</Text>
         <Text>{order.contactNumber}</Text>
-        <Text>{order.paymentMethod === "CASH_ON_PICKUP" ? "Cash on pickup" : "Simulated online payment"}</Text>
+        <Text>{order.paymentMethod === "CASH_ON_PICKUP" ? "Cash on pickup" : order.paymentProcessor === "PAYMONGO_TEST" ? "PayMongo Test Mode" : "Simulated online payment"}</Text>
 
         <Text>
           Order status: {formatOrderStatus(order.status)}

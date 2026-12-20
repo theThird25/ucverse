@@ -22,8 +22,32 @@ public class FirebaseConfig {
     @Bean(destroyMethod = "delete")
     public FirebaseApp firebaseApp(
             @Value("${app.firebase.project-id}") String projectId,
-            @Value("${app.firebase.credentials-path}") String credentialsPath)
+            @Value("${app.firebase.credentials-path}") String credentialsPath,
+            org.springframework.core.env.Environment environment)
             throws IOException {
+
+        String auth = System.getenv("FIREBASE_AUTH_EMULATOR_HOST");
+        String store = System.getenv("FIRESTORE_EMULATOR_HOST");
+        if (environment.matchesProfiles("emulator")) {
+            if (!projectId.matches("demo-[a-z0-9-]{1,25}") || !projectId.equals(System.getenv("FIREBASE_PROJECT_ID"))
+                    || !"127.0.0.1:9099".equals(auth) || !"127.0.0.1:8085".equals(store)) {
+                throw new IllegalStateException("Use the isolated local test environment");
+            }
+            for (int port : new int[]{9099, 8085}) {
+                try (var socket = new java.net.Socket()) {
+                    socket.connect(new java.net.InetSocketAddress("127.0.0.1", port), 1500);
+                }
+            }
+            // An inert local credential prevents application-default credential discovery.
+            var local = GoogleCredentials.create(new com.google.auth.oauth2.AccessToken(
+                    java.util.UUID.randomUUID().toString(), new java.util.Date(Long.MAX_VALUE)));
+            return FirebaseApp.initializeApp(FirebaseOptions.builder().setProjectId(projectId)
+                    .setCredentials(local).setFirestoreOptions(com.google.cloud.firestore.FirestoreOptions
+                            .newBuilder().setProjectId(projectId).setEmulatorHost(store).build())
+                    .build(), "emulator");
+        }
+        if (auth != null || store != null || projectId.startsWith("demo-"))
+            throw new IllegalStateException("Emulator settings require the emulator profile");
 
         Path path = Path.of(credentialsPath);
 
