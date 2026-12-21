@@ -22,7 +22,7 @@ public class ApiException extends RuntimeException {
     }
 
     public static ApiException validation(Map<String, String> fields) {
-        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED",
+        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "VALIDATION_FAILED",
                 "Check the highlighted fields and try again.", fields, null);
     }
 

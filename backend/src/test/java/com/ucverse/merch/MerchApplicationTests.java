@@ -179,7 +179,7 @@ class MerchApplicationTests {
                 .contentType("application/json").content("""
                         {"name":"Test","description":"Test","category":"apparel","priceCentavos":0,
                          "image":"/images/test.png","images":[],"sizes":["M"],"isActive":true,"isFeatured":false}
-                        """)).andExpect(status().isUnprocessableEntity())
+                        """)).andExpect(status().is(422))
                 .andExpect(jsonPath("$.fields.priceCentavos").exists());
         verifyNoInteractions(firestore);
     }

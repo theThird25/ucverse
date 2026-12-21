@@ -125,7 +125,7 @@ const products = [
       "Compact UCverse crossbody bag for everyday essentials.",
     category: "accessories",
     priceCentavos: 35000,
-    filename: "uc-sling-bag.png",
+    filename: "demo-placeholder.svg",
     sizes: standardSize,
     quantities: [20],
     isFeatured: false,

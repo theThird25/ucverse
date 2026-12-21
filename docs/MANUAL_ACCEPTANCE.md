@@ -7,8 +7,7 @@ Run each terminal from the current checkout root. Use a fresh PowerShell session
 Use an empty set of local ports. Never import production data. The CLI may download binaries on its first run.
 
 ~~~powershell
-. .\scripts\Local-Test.ps1
-npx.cmd --yes firebase-tools@16.0.1 emulators:start --only 'auth,firestore' --project $env:FIREBASE_PROJECT_ID
+.\scripts\Start-Emulators.ps1
 ~~~
 
 Keep this terminal open. Check the UI at http://127.0.0.1:4000 for Authentication on 9099 and Firestore on 8085. The hub listens on 4400. Stop if any service is missing or the project differs. No production credentials are required.
@@ -35,6 +34,8 @@ try {
 ~~~
 
 Sign in with buyer@example.test or admin@example.test using the local password. The verified buyer is pickup-only. Demo shirt starts at PHP 350.00 with 20 units in size M.
+
+A fresh fixture contains ten products across four categories. Combine the Drinkware category with a tumbler search and a PHP 800 maximum price to find two products. Verify that UC Cap Twin Pack stays visible with purchasing disabled and that UC Tumbler Twin Pack has one unit. Repeating setup preserves existing stock.
 
 ### Repair a missing Demo shirt image
 
@@ -63,10 +64,7 @@ Expect Oracle 26.0.2.1, Maven 3.10.2 and the emulator profile on 127.0.0.1 port 
 ## 4. Start the web client
 
 ~~~powershell
-. .\scripts\Local-Test.ps1
-Test-UcverseEmulators
-Set-Location -LiteralPath '.\web'
-npm.cmd run dev -- --host localhost --port 5173 --strictPort
+.\scripts\Start-Web.ps1
 ~~~
 
 Open http://localhost:5173. Use a dedicated browser profile for synthetic accounts. Sign in as the buyer. Place a pickup order, simulate a decline then a successful retry, and check payment history. Stock must drop once. Demo QR encodes only UCVERSE DEMO ONLY. Scanning is optional and has no payment effect. Never scan a provider QR. Test cash separately. Administrator confirmation is available only when the order is ready for pickup.
@@ -91,28 +89,10 @@ Press A for Android. A physical device needs its own loopback forwarding. A devi
 Stop the simulation backend with Ctrl+C. Keep the clients and emulators running. Use a separate private terminal, and verify the dashboard is in Test Mode. Do not use a shared shell, transcription, a saved credential file or a frontend variable. Environment values can be read by child processes. Run only the backend here.
 
 ~~~powershell
-. .\scripts\Local-Test.ps1
-Test-UcverseEmulators
-$env:APP_PAYMENT_MODE = 'PAYMONGO_TEST'
-$env:PAYMONGO_PAYMENT_METHODS = 'card'
-$env:PAYMONGO_RETURN_BASE_URL = 'http://localhost:5173'
-$env:PAYMONGO_WEBHOOK_ENABLED = 'false'
-$key = Read-Host 'PayMongo secret test key' -AsSecureString
-Push-Location -LiteralPath '.\backend'
-try {
-    $env:PAYMONGO_SECRET_KEY = [Net.NetworkCredential]::new('', $key).Password
-    if ($env:PAYMONGO_SECRET_KEY -cnotmatch '^sk_test_[A-Za-z0-9]+$') {
-        throw 'Expected a PayMongo secret test key'
-    }
-    .\mvnw.cmd -version
-    .\mvnw.cmd spring-boot:run
-} finally {
-    Remove-Item Env:PAYMONGO_SECRET_KEY -ErrorAction SilentlyContinue
-    $key.Dispose()
-    $env:APP_PAYMENT_MODE = 'SIMULATED'
-    Pop-Location
-}
+.\scripts\Start-PayMongo.ps1
 ~~~
+
+Enter the secret test key at the masked prompt. The launcher checks the local project and emulator ports before requesting it. Use `-CheckOnly` to run those checks without a key or backend startup.
 
 ## 7. Verify the following cases on both platforms
 

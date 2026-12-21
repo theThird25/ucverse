@@ -91,6 +91,9 @@ Desktop.ini
 /uploads/
 /backend/uploads/
 /.firebase/
+firebase-export-*/
+emulator-data/
+emulator-export*/
 /*-debug*.log
 !/.env.emulator.example
 # Local reports and editor overrides

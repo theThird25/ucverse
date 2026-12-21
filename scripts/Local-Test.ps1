@@ -31,7 +31,8 @@ $env:EXPO_PUBLIC_EMULATOR_HOST = '127.0.0.1'
 Remove-Item Env:PAYMONGO_SECRET_KEY,Env:PAYMONGO_WEBHOOK_SECRET -ErrorAction SilentlyContinue
 function Test-UcverseEmulators {
     $services = Invoke-RestMethod -Uri 'http://127.0.0.1:4400/emulators' -TimeoutSec 3 -MaximumRedirection 0
-    if ($services.auth.port -ne 9099 -or $services.firestore.port -ne 8085) {
+    if ($services.auth.host -ne '127.0.0.1' -or $services.auth.port -ne 9099 -or
+        $services.firestore.host -ne '127.0.0.1' -or $services.firestore.port -ne 8085) {
         throw 'Expected Auth and Firestore emulators are unavailable'
     }
     foreach ($port in 9099,8085) {

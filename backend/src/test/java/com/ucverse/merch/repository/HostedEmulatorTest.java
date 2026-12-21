@@ -5,6 +5,7 @@ import com.google.cloud.firestore.Firestore;
 import com.google.firebase.FirebaseApp;
 import com.ucverse.merch.config.FirebaseConfig;
 import com.ucverse.merch.dto.CreateOrderRequest;
+import com.ucverse.merch.dto.OrderStatusRequest;
 import com.ucverse.merch.dto.SimulatePaymentRequest;
 import com.ucverse.merch.model.*;
 import com.ucverse.merch.security.AuthPrincipal;
@@ -64,6 +65,48 @@ class HostedEmulatorTest {
             var second = pool.submit(run);
             return List.of(first.get(45, TimeUnit.SECONDS), second.get(45, TimeUnit.SECONDS));
         }
+    }
+
+    @Test void onlyOneBuyerCanReserveTheLastUnitAndCancellationRestoresItOnce() throws Exception {
+        var product = db.collection("products").document(id);
+        product.create(Map.of("name", "Last unit", "sizes", List.of("M"), "stockBySize", Map.of("M", 1),
+                "stock", 1, "isActive", true, "priceCentavos", 35000)).get();
+        var buyers = List.of(buyer, new AuthPrincipal(id + "-other", "other@example.test", true, false));
+        for (var customer : buyers) {
+            db.collection("customers").document(customer.uid()).create(Map.of("customerType", "NON_UC")).get();
+        }
+        var orders = new OrderRepository(db, "Demo");
+        var queue = new ConcurrentLinkedQueue<>(buyers);
+        var results = race(() -> {
+            var customer = queue.remove();
+            var request = new CreateOrderRequest(id, FulfillmentMethod.PICKUP, PaymentMethod.CASH_ON_PICKUP,
+                    "Demo Buyer", "09000000000", "", "", List.of(new CreateOrderRequest.Line(id, "M", 1, 35000, 1)),
+                    customer.uid(), null);
+            try {
+                return orders.createOrder(customer, request, "WEB").customerId();
+            } catch (ResponseStatusException conflict) {
+                assertEquals(409, conflict.getStatusCode().value());
+                return "conflict";
+            }
+        });
+        assertEquals(1, Collections.frequency(results, "conflict"));
+        var winner = buyers.stream().filter(c -> results.contains(c.uid())).findFirst().orElseThrow();
+        var order = orders.findCheckout(winner.uid(), id);
+        assertEquals(35000L, order.totalCentavos());
+        assertEquals(0L, product.get().get().getLong("stock"));
+        var cancellations = race(() -> {
+            try {
+                orders.updateStatus(order.id(), new OrderStatusRequest(OrderStatus.CANCELLED, "Customer request"), winner);
+                return true;
+            } catch (ResponseStatusException conflict) {
+                assertEquals(409, conflict.getStatusCode().value());
+                return false;
+            }
+        });
+        assertEquals(1, Collections.frequency(cancellations, true));
+        var restored = product.get().get();
+        assertEquals(1L, restored.getLong("stock"));
+        assertEquals(1L, restored.getLong("stockBySize.M"));
     }
 
     @Test void lostCreationExpiresOnceAndLateEvidenceRequiresReview() throws Exception {

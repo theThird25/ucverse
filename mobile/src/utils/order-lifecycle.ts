@@ -1,5 +1,6 @@
-import { normalizeOrderStatus } from "../../../shared/src/order-lifecycle";
-export { normalizeOrderStatus, canContinuePayment, getOrderTrackingSteps, getCurrentTrackingStep } from "../../../shared/src/order-lifecycle";
+import { normalizeOrderStatus } from "../../../shared/src/order-lifecycle.ts";
+export { normalizeOrderStatus };
+export { canContinuePayment, getOrderTrackingSteps, getCurrentTrackingStep } from "../../../shared/src/order-lifecycle.ts";
 import type {
   ServerOrder,
 } from "@/types/order.types";

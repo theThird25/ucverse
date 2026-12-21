@@ -7,12 +7,12 @@ const { readdirSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const shirtImage = "/images/products/uc-tshirt.png";
 
-function verifyShirtAsset() {
+function verifyAsset(image) {
   const folder = join(__dirname, "../web/public/images/products");
-  const name = shirtImage.split("/").at(-1);
+  const name = image.split("/").at(-1);
   if (!readdirSync(folder).includes(name) ||
       readFileSync(join(folder, name)).subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
-    throw Error("Demo shirt PNG missing");
+    throw Error("Missing demo PNG: " + name);
   }
 }
 
@@ -20,7 +20,7 @@ let step = "configuration";
 async function prepare() {
   const repair = process.argv[2] === "--repair-shirt-image";
   if (process.argv.length !== (repair ? 3 : 2)) throw Error();
-  verifyShirtAsset();
+  verifyAsset(shirtImage);
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const password = process.env.UCVERSE_DEMO_PASSWORD;
   if (!/^demo-[a-z0-9-]{1,25}$/.test(projectId || "") ||
@@ -85,8 +85,37 @@ async function prepare() {
     name: "Demo shirt", category: "demo", isActive: true, description: "Local test item",
     image: shirtImage, sizes: ["M"], stockBySize: { M: 20 }, stock: 20, priceCentavos: 35000,
   });
+  const apparel = { S: 3, M: 6, L: 2, XL: 0 };
+  const standard = { Standard: 8 };
+  const items = [
+    ["hoodie", "UC Hoodie", "apparel", 95000, "hoodie", apparel],
+    ["varsity", "UC Varsity Jacket", "apparel", 150000, "varsity-jacket", apparel],
+    ["halfzip", "UC Half-Zip Jacket", "apparel", 115000, "halfzip-jacket", apparel],
+    ["shirt-pair", "UC Shirt Twin Pack", "apparel", 65000, "tshirt", apparel],
+    ["cap", "UC Cap", "accessories", 25000, "cap", standard],
+    ["cap-pair", "UC Cap Twin Pack", "accessories", 45000, "cap", { Standard: 0 }],
+    ["tumbler", "UC Tumbler", "drinkware", 40000, "tumbler", standard],
+    ["tumbler-pair", "UC Tumbler Twin Pack", "drinkware", 75000, "tumbler", { Standard: 1 }],
+    ["tumbler-set", "UC Tumbler Set of Four", "drinkware", 140000, "tumbler", standard],
+  ];
+  for (const category of ["apparel", "accessories", "drinkware"]) {
+    await create("categories/demo-" + category, {
+      name: "Demo " + category, isActive: true, description: "Local test items",
+    });
+  }
+  for (const [id, name, category, priceCentavos, asset, stockBySize] of items) {
+    const image = "/images/products/uc-" + asset + ".png";
+    verifyAsset(image);
+    await create("products/demo-" + id, {
+      name, category: "demo-" + category, priceCentavos, image, images: [image],
+      description: name + " for local acceptance testing.", isActive: true,
+      isFeatured: ["hoodie", "varsity", "cap", "tumbler"].includes(id),
+      sizes: Object.keys(stockBySize), stockBySize,
+      stock: Object.values(stockBySize).reduce((sum, count) => sum + count, 0),
+    });
+  }
   await db.terminate();
-  console.log("Demo accounts and product ready. Existing records were preserved.");
+  console.log("Demo accounts and catalog ready. Existing records were preserved.");
 }
 
 prepare().catch((err) => {
