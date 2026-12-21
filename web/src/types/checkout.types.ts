@@ -38,11 +38,3 @@ export interface CheckoutForm {
   notes: string;
   acceptedTerms: boolean;
 }
-
-export interface CheckoutPreview {
-  reference: string;
-  itemCount: number;
-  subtotal: number;
-  fulfillmentMethod: FulfillmentMethod;
-  paymentMethod: PaymentMethod;
-}

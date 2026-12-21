@@ -150,8 +150,6 @@ public class OrderRepository {
         return id;
     }
 
-    // Create order atomically.
-
     public OrderResponse createOrder(
 
             AuthPrincipal principal,
@@ -412,7 +410,6 @@ public class OrderRepository {
 
                         Timestamp now = Timestamp.now();
 
-                        // School-project default:
                         // No delivery fee until configured.
 
                         long deliveryFee = 0L;
@@ -585,8 +582,6 @@ public class OrderRepository {
         }
     }
 
-    // Validate customer fulfilment eligibility.
-
     private void validateEligibility(
 
             DocumentSnapshot customer,
@@ -630,8 +625,6 @@ public class OrderRepository {
         }
     }
 
-    // Retrieve customer orders.
-
     public List<OrderResponse> getCustomerOrders(
             String customerId) {
 
@@ -671,8 +664,6 @@ public class OrderRepository {
             throw databaseError(exception);
         }
     }
-
-    // Retrieve all orders for administrators.
 
     public List<OrderResponse> getAllOrders() {
 
@@ -756,8 +747,6 @@ public class OrderRepository {
 
         return order;
     }
-
-    // Update order status.
 
     public OrderResponse updateStatus(
             String orderId,
@@ -975,8 +964,6 @@ public class OrderRepository {
                 paymentStatus,
                 paymentMethod);
     }
-
-    // Restore inventory when an order is cancelled.
 
     private void restoreInventory(
 

@@ -66,8 +66,6 @@ public class CartRepository {
                 .document(productId);
     }
 
-    // Retrieve the current cart.
-
     public CartResponse getCart(
             String customerId
     ) {
@@ -104,8 +102,6 @@ public class CartRepository {
             throw databaseError(exception);
         }
     }
-
-    // Add a product or increase its quantity.
 
     public CartResponse addItem(
 
@@ -209,8 +205,6 @@ public class CartRepository {
         }
     }
 
-    // Replace an existing item's quantity.
-
     public CartResponse updateQuantity(
 
             String customerId,
@@ -306,8 +300,6 @@ public class CartRepository {
         }
     }
 
-    // Remove a specific product and size.
-
     public CartResponse removeItem(
 
             String customerId,
@@ -368,8 +360,6 @@ public class CartRepository {
             throw databaseError(exception);
         }
     }
-
-    // Merge guest cart items into the customer cart.
 
     public CartResponse mergeCart(
 
@@ -564,8 +554,6 @@ public class CartRepository {
         }
     }
 
-    // Clear the customer cart.
-
     public CartResponse clearCart(
             String customerId
     ) {
@@ -619,8 +607,6 @@ public class CartRepository {
             throw databaseError(exception);
         }
     }
-
-    // Read stored cart items.
 
     private List<CartLine> readItems(
             DocumentSnapshot cart
@@ -784,8 +770,6 @@ public class CartRepository {
 
         return -1;
     }
-
-    // Validate the current product and stock.
 
     private void validateProduct(
 

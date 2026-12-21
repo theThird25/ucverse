@@ -32,16 +32,6 @@ export async function getAdminProducts(
   return products.map(normalizeProduct);
 }
 
-export async function getAdminProduct(
-  id: string
-): Promise<StoreProduct> {
-  const product = await apiRequest<ApiProduct>(
-    `${ENDPOINT}/${encodeURIComponent(id)}`
-  );
-
-  return normalizeProduct(product);
-}
-
 export async function createAdminProduct(
   data: AdminProductRequest
 ): Promise<StoreProduct> {
