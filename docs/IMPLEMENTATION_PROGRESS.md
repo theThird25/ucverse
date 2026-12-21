@@ -79,7 +79,7 @@ Use disposable records in a separately authorized test project. Run customer cas
 | L29 | NFR-033–036,042–047 | Two concurrent sessions | Race last unit, checkout replay, payment versus cancellation, duplicate student approvals and categories | One winner per conflict, correct ledger and claims | — | Not tested |
 | L30 | NFR-001–005,060 | Representative devices and network | Measure three runs per operation, restart services and verify persistence | Compare each timing with DOCX thresholds, no data loss | — | Not tested |
 | L31 | NFR-021–032,053–055,061–062 | Browsers and phones | Inspect layouts, keyboard, targets, contrast, validation, accessibility and error recovery | Record browser and OS versions, measurements and exceptions | — | Not tested |
-| L32 | NFR-048–052,056–059,063–064 | Docker-enabled second PC | Review project structure and README, validate Compose, build and run with approved test data | Document deviations, non-root containers, Java 25 runtime and reproducibility | — | Not tested |
+| L32 | NFR-048–052,056–059,063–064 | Docker-enabled second PC | Review project structure and README, validate Compose, build and run with approved test data | Document deviations, non-root containers, Java 26 runtime and reproducibility | — | Not tested |
 | L33 | FR-167 | Approved demo project | Inspect authorized fixture counts, accounts and image fallbacks without reset | Ten products, three categories, inactive and sold-out examples and four roles | — | Not tested |
 
 ### Numbered SRS traceability
@@ -517,7 +517,9 @@ The original DOCX remains unchanged. Apply the payment revision in AGENTS.md. Th
 
 Windows 11 AMD64, UTF-8, Maven wrapper 3.10.2, Oracle JDK 26.0.2.1 at C:\Program Files\Java\jdk-26.0.2.1. Confirmed using mvnw.cmd -version. JDK 26 is authorized for local development, compilation and tests. No additional JDK is required. Use a process-local JAVA_HOME when the sandbox differs from CMD.
 
-Spring Boot 4.2.0 inherits maven.compiler.release from java.version (25). Retain Temurin 25 JDK and JRE in Docker. The clean verification build confirmed Java 25 bytecode. Compose configuration passed with web/.env.local. Actual container execution remains to be checked.
+Final implementation decision (2026-12-21). Spring Boot 4.2.0 inherits maven.compiler.release from java.version (26). Both Docker stages use Eclipse Temurin 26.
+
+Earlier verification (before migration). The clean verification build confirmed Java 25 bytecode. Compose configuration passed with web/.env.local. Actual container execution remains to be checked.
 
 ## Phase K changes and acceptance results
 

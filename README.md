@@ -12,7 +12,7 @@ The backend rechecks prices, sizes and stock at checkout and calculates integer 
 
 ## Local startup on Windows
 
-Install Git, Node.js with npm and Oracle JDK 26.0.2.1. The project includes Maven Wrapper 3.10.2. Java targets release 25 and both Docker stages use Temurin 25. From the repository root run npm.cmd ci in each of web, mobile and admin-setup for a fresh install. Preserve existing environment files.
+Install Git, Node.js with npm and Oracle JDK 26.0.2.1. The project includes Maven Wrapper 3.10.2. Spring Boot 4.2.0 inherits the Java 26 compiler release from java.version. Docker builds with Eclipse Temurin 26 JDK and runs with Eclipse Temurin 26 JRE. From the repository root run npm.cmd ci in each of web, mobile and admin-setup for a fresh install. Preserve existing environment files.
 
 Use a separate PowerShell terminal at the repository root for each block. The helper selects the JDK for this session and sets a shared demo project for Authentication and Firestore. Use the [acceptance guide](docs/MANUAL_ACCEPTANCE.md) for synthetic accounts, inventory and device forwarding. Leave existing emulator data intact.
 

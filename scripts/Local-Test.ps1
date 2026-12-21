@@ -2,10 +2,17 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
-$jdk = @("$env:ProgramFiles\Java\jdk-26.0.2.1","$HOME\.jdks\jdk-26.0.2.1") |
-  Where-Object { Test-Path -LiteralPath (Join-Path $_ 'bin\javac.exe') } |
+$jdk = @($env:JAVA_HOME, "$env:ProgramFiles\Java\jdk-26.0.2.1", "$env:USERPROFILE\.jdks\jdk-26.0.2.1") |
+  Where-Object {
+    $_ -and
+      (Test-Path -LiteralPath "$_\bin\java.exe" -PathType Leaf) -and
+      (Test-Path -LiteralPath "$_\bin\javac.exe" -PathType Leaf) -and
+      (Test-Path -LiteralPath "$_\release" -PathType Leaf) -and
+      (Select-String -LiteralPath "$_\release" -Pattern '^JAVA_VERSION="26\.0\.2\.1"$' -Quiet) -and
+      (Select-String -LiteralPath "$_\release" -Pattern '^IMPLEMENTOR="Oracle Corporation"$' -Quiet)
+  } |
   Select-Object -First 1
-if (!$jdk) { throw 'Oracle JDK 26.0.2.1 is required' }
+if (!$jdk) { throw 'Set JAVA_HOME to Oracle JDK 26.0.2.1 with both java.exe and javac.exe.' }
 $env:JAVA_HOME = $jdk
 $env:Path = "$jdk\bin;$env:Path"
 $env:FIREBASE_PROJECT_ID = 'demo-ucverse-local'

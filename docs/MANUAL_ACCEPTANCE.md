@@ -1,6 +1,6 @@
 # Local UCverse acceptance
 
-Run each terminal from the current checkout root. Use a fresh PowerShell session for each block. Keep all servers on loopback. If a machine restricts scripts, use a session permitted to run reviewed local PowerShell scripts. Do not change the machine execution policy. The helper selects Oracle JDK 26.0.2.1 under Program Files or the current user's .jdks directory. The demo project name is defined once in scripts/Local-Test.ps1. The Firebase CLI, Admin SDK, Expo and browser clients use this name.
+Run each terminal from the current checkout root. Use a fresh PowerShell session for each block. Keep all servers on loopback. If a machine restricts scripts, use a session permitted to run reviewed local PowerShell scripts. Do not change the machine execution policy. The helper selects Oracle JDK 26.0.2.1 from JAVA_HOME, Program Files or the current user's .jdks directory. The demo project name is defined once in scripts/Local-Test.ps1. The Firebase CLI, Admin SDK, Expo and browser clients use this name.
 
 ## 1. Start the local emulators
 
